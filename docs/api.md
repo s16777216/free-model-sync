@@ -1,21 +1,23 @@
 # API
 
-PocketBase 提供的同步 API。都需要 superuser token（`Authorization: <token>`）。
+**English** | [繁體中文](zh-TW/api.md)
 
-工作在背景執行，API 會立刻回 `202`；已經有工作在跑時回 `409`（discover 和 apply 不會同時執行）。結果寫在 `sync_runs`。
+Sync API provided by PocketBase. Every endpoint requires a superuser token (`Authorization: <token>`).
 
-| API | 說明 |
+Jobs run in the background: the API returns `202` immediately, or `409` when a job is already running (discover and apply never run at the same time). Results are written to `sync_runs`.
+
+| API | Description |
 | :--- | :--- |
-| `POST /api/sync/discover` | 取得模型清單，只更新 PocketBase，不碰 LiteLLM，也不吃免費額度 |
-| `POST /api/sync/apply` `{"dryRun": false}` | 依 PocketBase 的狀態更新 LiteLLM |
-| `POST /api/sync/run` `{"dryRun": false}` | 依序執行 discover 與 apply（`dryRun` 只影響 apply） |
-| `GET /api/sync/status` | 目前在跑的工作，以及 discover、apply 各自最近一次的報告 |
+| `POST /api/sync/discover` | Discover the model lists. Updates PocketBase only; never touches LiteLLM and uses no free quota |
+| `POST /api/sync/apply` `{"dryRun": false}` | Update LiteLLM to match PocketBase |
+| `POST /api/sync/run` `{"dryRun": false}` | Run discover, then apply (`dryRun` only affects apply) |
+| `GET /api/sync/status` | The running job, plus the latest discover and apply reports |
 
-`dryRun: true` 時，apply 不改動 LiteLLM、不寫入 `models`，也不做健康檢查（健康檢查要先加入 LiteLLM 才能做），列出的新增只是候選。
+With `dryRun: true`, apply does not change LiteLLM, does not write to `models`, and does not run health checks (a model has to be added to LiteLLM before it can be checked). The additions it lists are only candidates.
 
-## 範例
+## Examples
 
-取得 superuser token：
+Get a superuser token:
 
 ```bash
 curl -X POST http://localhost:8091/api/collections/_superusers/auth-with-password \
@@ -24,36 +26,38 @@ curl -X POST http://localhost:8091/api/collections/_superusers/auth-with-passwor
 ```
 
 ```bash
-# 取得模型清單
+# Discover the model lists
 curl -X POST http://localhost:8091/api/sync/discover -H "Authorization: <token>"
 
-# 試跑更新
+# Dry-run an update
 curl -X POST http://localhost:8091/api/sync/apply -H "Authorization: <token>" \
   -H 'Content-Type: application/json' -d '{"dryRun": true}'
 
-# discover + apply 一起跑
+# Run discover + apply together
 curl -X POST http://localhost:8091/api/sync/run -H "Authorization: <token>" \
   -H 'Content-Type: application/json' -d '{}'
 
-# 狀態與最近一次報告
+# Status and latest reports
 curl http://localhost:8091/api/sync/status -H "Authorization: <token>"
 ```
 
-## 回應
+## Responses
 
-啟動成功：
+Job started:
 
 ```json
 { "ok": true, "started": "run", "dryRun": false }
 ```
 
-已有工作在跑（`409`）：
+A job is already running (`409`):
 
 ```json
 { "ok": false, "error": "已有工作正在執行（apply）" }
 ```
 
-`GET /api/sync/status`：
+The error message is in Traditional Chinese and names the running job.
+
+`GET /api/sync/status`:
 
 ```json
 {
@@ -65,6 +69,6 @@ curl http://localhost:8091/api/sync/status -H "Authorization: <token>"
 }
 ```
 
-`last` 只保存在記憶體裡，服務重啟後會清空；完整歷史看 `sync_runs`，或 plugin 頁面的「最近的工作」。
+`last` lives in memory only and is cleared when the service restarts. For the full history, see `sync_runs` or "Recent jobs" on the plugin page.
 
-LiteLLM plugin 也能觸發相同的工作，路由見 [LiteLLM plugin](litellm-plugin.md#路由)。
+The LiteLLM plugin can trigger the same jobs; see [LiteLLM plugin](litellm-plugin.md#routes) for its routes.

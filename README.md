@@ -1,42 +1,44 @@
 # free-model-sync
 
-找出各家供應商目前的免費 LLM 模型，做過健康檢查後同步進 LiteLLM Proxy。不再免費或壞掉的模型會自動移除。
+**English** | [繁體中文](README.zh-TW.md)
 
-- **不需要供應商金鑰**：模型引用 LiteLLM 裡的具名憑證（Credentials），健康檢查也請 LiteLLM 用它的憑證執行。這個服務只需要 LiteLLM 的 master key。
-- **兩個獨立的工作**：「取得模型清單（discover）」和「更新 LiteLLM（apply）」可以分開執行，也可以一起跑（run）。
-- **只動自己建立的模型**：手動加在 LiteLLM 的模型不會被碰到。
-- **7 家供應商**：OpenRouter、Groq（預設啟用），OpenCode Zen、NVIDIA NIM、Google AI Studio、Mistral、Cloudflare Workers AI（預設停用）。
-- **LiteLLM plugin**（選用）：在 LiteLLM Admin UI 的側邊欄看同步狀態、觸發 sync。
-- **POC 階段沒有排程**，一律手動觸發。
+Discovers the LLM models each provider currently offers for free, health-checks them, and syncs them into LiteLLM Proxy. Models that stop being free or stop working are removed automatically.
 
-以 [pocketbase-hono](https://github.com/s16777216/pocketbase-hono) 範本為基礎：PocketBase 負責 Admin UI 和狀態儲存，Hono 負責同步邏輯。
+- **No provider API keys**: deployments reference LiteLLM named credentials, and health checks run through LiteLLM with those credentials. This service only needs the LiteLLM master key.
+- **Two independent jobs**: "discover the model lists" (discover) and "update LiteLLM" (apply) can run separately or together (run).
+- **Only touches its own models**: models you add to LiteLLM by hand are never modified.
+- **7 providers**: OpenRouter and Groq (enabled by default); OpenCode Zen, NVIDIA NIM, Google AI Studio, Mistral and Cloudflare Workers AI (disabled by default).
+- **LiteLLM plugin** (optional): view sync status and trigger syncs from the LiteLLM Admin UI sidebar.
+- **No scheduler in the POC**: every job is triggered manually.
 
-## 快速啟動
+Built on the [pocketbase-hono](https://github.com/s16777216/pocketbase-hono) template: PocketBase provides the Admin UI and state storage, Hono runs the sync logic.
 
-### 1. LiteLLM 端設定
+## Quick start
 
-- 開啟資料庫模式（`store_model_in_db: true`，或環境變數 `STORE_MODEL_IN_DB=True`），同步服務才能透過 API 增刪模型。
-- 在 LiteLLM UI 的 **Credentials** 頁面建立各家的具名憑證。Cloudflare 的憑證要帶 `api_base`，見[供應商](docs/providers.md#litellm-具名憑證)。
+### 1. Configure LiteLLM
 
-### 2. 設定環境變數並啟動
+- Enable database mode (`store_model_in_db: true`, or the environment variable `STORE_MODEL_IN_DB=True`) so models can be added and removed through the API.
+- Create a named credential for each provider on the **Credentials** page of the LiteLLM UI. The Cloudflare credential needs an `api_base`; see [Providers](docs/providers.md#litellm-named-credentials).
+
+### 2. Set environment variables and start
 
 ```bash
-cp .env.example .env   # 填入 INTERNAL_SECRET、superuser 帳密、LITELLM_URL、LITELLM_MASTER_KEY
+cp .env.example .env   # fill in INTERNAL_SECRET, superuser credentials, LITELLM_URL, LITELLM_MASTER_KEY
 docker compose up -d --build
 ```
 
-### 3. 設定供應商
+### 3. Configure providers
 
-打開 PocketBase Admin UI：`http://localhost:<PB_PORT>/_/`（`.env.example` 預設 8091），用 `PB_SUPERUSER_EMAIL` 登入。
+Open the PocketBase Admin UI at `http://localhost:<PB_PORT>/_/` (`.env.example` uses 8091) and sign in with `PB_SUPERUSER_EMAIL`.
 
-到 `providers` 表：
+In the `providers` collection:
 
-- `litellm_credential` 填成第 1 步在 LiteLLM 建立的憑證名稱（要完全一致）。
-- 想用的供應商把 `enabled` 打開。
+- Set `litellm_credential` to the credential name you created in step 1 (it must match exactly).
+- Turn on `enabled` for the providers you want to use.
 
-### 4. 第一次同步
+### 4. First sync
 
-先用 superuser 登入取得 token：
+Sign in as a superuser to get a token:
 
 ```bash
 curl -X POST http://localhost:8091/api/collections/_superusers/auth-with-password \
@@ -45,39 +47,39 @@ curl -X POST http://localhost:8091/api/collections/_superusers/auth-with-passwor
 ```
 
 ```bash
-# 1. 取得模型清單（只寫 PocketBase），到 Admin UI 的 models 看結果、視需要封鎖
+# 1. Discover the model lists (writes to PocketBase only); review `models` in the Admin UI and block any you don't want
 curl -X POST http://localhost:8091/api/sync/discover -H "Authorization: <token>"
 
-# 2. 試跑：看 sync_runs 裡 apply 的候選
+# 2. Dry run: check the apply candidates in sync_runs
 curl -X POST http://localhost:8091/api/sync/apply -H "Authorization: <token>" \
   -H 'Content-Type: application/json' -d '{"dryRun": true}'
 
-# 3. 正式更新 LiteLLM
+# 3. Update LiteLLM for real
 curl -X POST http://localhost:8091/api/sync/apply -H "Authorization: <token>" \
   -H 'Content-Type: application/json' -d '{}'
 
-# 之後定期：discover + apply 一起跑
+# Afterwards, run discover + apply together periodically
 curl -X POST http://localhost:8091/api/sync/run -H "Authorization: <token>" \
   -H 'Content-Type: application/json' -d '{}'
 ```
 
-工作在背景執行，結果寫在 `sync_runs`，也可以用 `GET /api/sync/status` 查看。設定好 [LiteLLM plugin](docs/litellm-plugin.md) 之後，這些都能在 LiteLLM 的頁面上操作。
+Jobs run in the background. Results are written to `sync_runs` and are also available from `GET /api/sync/status`. Once the [LiteLLM plugin](docs/litellm-plugin.md) is set up, you can do all of this from a LiteLLM page.
 
-### 5. 在 LiteLLM 使用
+### 5. Use the models in LiteLLM
 
-同步進去的模型用短名稱，例如 OpenRouter 的 `google/gemma-4-31b-it:free` 在 LiteLLM 叫 `gemma-4-31b-it`。不同供應商的同一個模型、或和你手動加的模型同名時，會合併成同一組輪流使用，等於多了免費備援。命名與合併規則見[同步規則](docs/sync-rules.md#litellm-裡的模型名稱)。
+Synced models use short names. For example, OpenRouter's `google/gemma-4-31b-it:free` is called `gemma-4-31b-it` in LiteLLM. When the same model comes from several providers, or shares a name with a model you added by hand, the deployments merge into one group and take turns serving requests, which gives you free fallbacks. See [Sync rules](docs/sync-rules.md#model-names-in-litellm) for the naming and merging rules.
 
-> 注意 OpenRouter 的免費額度：每天約 50 次請求，健康檢查也算在內。discover 不吃額度，可以常跑；apply 不要太頻繁。
+> Mind OpenRouter's free quota: about 50 requests per day, and health checks count toward it. discover does not use quota and can run often; don't run apply too frequently.
 
-## 文件
+## Documentation
 
-| 文件 | 內容 |
+| Document | Contents |
 | :--- | :--- |
-| [架構](docs/architecture.md) | 架構圖、設計原則、PocketBase collections |
-| [API](docs/api.md) | `/api/sync/*` 的用法與回應 |
-| [同步規則](docs/sync-rules.md) | discover、apply 怎麼決定增刪，凍結、暫時性錯誤、模型名稱、模型類型白名單 |
-| [供應商](docs/providers.md) | 各家判斷免費的方式、預設過濾規則、具名憑證、注意事項 |
-| [LiteLLM plugin](docs/litellm-plugin.md) | 在 LiteLLM Admin UI 看狀態、觸發 sync 的設定方式 |
-| [設定](docs/configuration.md) | 所有環境變數 |
-| [疑難排解](docs/troubleshooting.md) | 常見錯誤與處理方式 |
-| [開發](docs/development.md) | 本機開發、測試、新增供應商、目錄結構 |
+| [Architecture](docs/architecture.md) | Diagram, design principles, PocketBase collections |
+| [API](docs/api.md) | Using `/api/sync/*` and its responses |
+| [Sync rules](docs/sync-rules.md) | How discover and apply decide what to add and remove; freezing, temporary errors, model names, modality allowlist |
+| [Providers](docs/providers.md) | How each provider's free models are identified, default filters, named credentials, caveats |
+| [LiteLLM plugin](docs/litellm-plugin.md) | Setting up status and sync controls in the LiteLLM Admin UI |
+| [Configuration](docs/configuration.md) | All environment variables |
+| [Troubleshooting](docs/troubleshooting.md) | Common errors and fixes |
+| [Development](docs/development.md) | Local development, tests, adding a provider, project layout |

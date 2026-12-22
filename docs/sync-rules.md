@@ -1,75 +1,77 @@
-# 同步規則
+# Sync rules
+
+**English** | [繁體中文](zh-TW/sync-rules.md)
 
 ## discover
 
-| 情況 | 處理 |
+| Situation | Result |
 | :--- | :--- |
-| 新出現在清單上 | 建立 `models` 紀錄（`listed = true`、`status = discovered`），記在 `sync_runs.newly_listed` |
-| 從清單消失，或被 `exclude_pattern`、模型類型白名單排除 | `listed = false`，記在 `sync_runs.delisted` |
-| 模型類型不在白名單 | 不收錄；在 `sync_runs.providers.<供應商>.skippedByModality` 依類型統計略過的數量 |
-| 清單 API 失敗 | 寫入 `providers.last_discovery_error`，保留上次成功的時間，不改動任何模型 |
+| A model newly appears on the list | A `models` record is created (`listed = true`, `status = discovered`) and recorded in `sync_runs.newly_listed` |
+| A model disappears from the list, or is excluded by `exclude_pattern` or the modality allowlist | `listed = false`, recorded in `sync_runs.delisted` |
+| A model's modality is not on the allowlist | Not recorded; the number skipped per modality is counted in `sync_runs.providers.<provider>.skippedByModality` |
+| The list API fails | The error goes to `providers.last_discovery_error`; the last successful time is kept and no model is changed |
 
 ## apply
 
-| 情況 | 處理 |
+| Situation | Result |
 | :--- | :--- |
-| 候選模型（`listed` 或 `pinned`，且沒有 `blocked`）第一次出現 | 先「試探加入」LiteLLM（只用主要名稱，不加入 model group），再呼叫 LiteLLM 的 `/health?model_id=`；沒通過就撤回，記在 `sync_runs.rejected` |
-| 不再是候選（`listed = false` 或被封鎖） | **立即**移除，避免被收費 |
-| 已上線模型健康檢查失敗 | 下次 apply 立即複查，連續失敗達 `HEALTHCHECK_FAIL_THRESHOLD` 次才移除 |
-| 健康檢查沒通過的模型（unhealthy） | 等 `HEALTHCHECK_INTERVAL_HOURS` 後才重試，避免反覆加入又撤回 |
-| 健康檢查遇到暫時性錯誤 | 狀態不變，下次 apply 再試（見下方） |
-| LiteLLM 連不上 | 整次中止，不改動任何狀態 |
-| 停用供應商 | 移除它所有的模型 |
+| A candidate (`listed` or `pinned`, and not `blocked`) appears for the first time | It is first "probed": added to LiteLLM under its primary name only (not the model group), then checked through LiteLLM's `/health?model_id=`. If it fails, it is withdrawn and recorded in `sync_runs.rejected` |
+| A model is no longer a candidate (`listed = false` or blocked) | Removed **immediately** to avoid charges |
+| A live model fails its health check | Rechecked on the next apply; removed only after `HEALTHCHECK_FAIL_THRESHOLD` consecutive failures |
+| A model that failed its health check (unhealthy) | Retried only after `HEALTHCHECK_INTERVAL_HOURS`, so it doesn't get added and withdrawn over and over |
+| A health check hits a temporary error | Status unchanged; retried on the next apply (see below) |
+| LiteLLM is unreachable | The whole run aborts without changing any state |
+| A provider is disabled | All of its models are removed |
 
-### 供應商凍結
+### Frozen providers
 
-遇到下列情況時，apply 不增刪這家的模型（已在 LiteLLM 的保留不動），只在報告記錄原因：
+In the following cases apply neither adds nor removes the provider's models (the ones already in LiteLLM stay), and only records the reason in the report:
 
-- LiteLLM 找不到它的具名憑證
-- （auto 模式）還沒 discover 過、最近一次 discover 失敗，或清單超過 `DISCOVERY_MAX_AGE_HOURS` 沒更新
+- LiteLLM has no named credential with the configured name
+- (auto mode) the provider has never been discovered, its last discover failed, or its list is older than `DISCOVERY_MAX_AGE_HOURS`
 
-這樣供應商暫時故障時，不會把它的模型全部刪光。
+This way a temporary provider outage does not wipe out all of its models.
 
-> **注意**：模型變成付費後，要等下一次 **discover + apply** 才會從 LiteLLM 移除。POC 沒有排程，請記得定期執行 `run`。
+> **Note**: when a model becomes paid, it is removed from LiteLLM only after the next **discover + apply**. The POC has no scheduler, so remember to run `run` regularly.
 
-### 暫時性錯誤
+### Temporary errors
 
-限流（429、rate limit、too many requests）、配額（quota）、服務過載（503、overloaded、high demand、temporarily unavailable）與逾時都算暫時性錯誤：狀態維持不變、不更新 `last_checked`，下次 apply 再試。新模型因此暫時不會加入，在報告裡會出現在 `rejected`。
+Rate limits (429, rate limit, too many requests), quota errors, overloads (503, overloaded, high demand, temporarily unavailable) and timeouts count as temporary errors: the status stays the same, `last_checked` is not updated, and the model is retried on the next apply. New models therefore aren't added yet, and show up under `rejected` in the report.
 
-免費方案沒有配額的模型（例如部分 Gemini Pro）通常回 429，會每次 apply 都再試一次。確定用不了的話，在 Admin UI 把它設成 `blocked`。
+Models with no quota on the free tier (some Gemini Pro models, for example) usually return 429 and are retried on every apply. If you're sure a model can't be used, set it to `blocked` in the Admin UI.
 
-### 只動自己建立的模型
+### Only its own models
 
-寫進 LiteLLM 的每個 deployment 都會在 `model_info` 帶上 `managed_by: free-model-sync`。同步時只增刪有這個標記的，手動加的模型不會被碰到，即使同名也一樣。
+Every deployment written to LiteLLM carries `managed_by: free-model-sync` in `model_info`. Syncing only adds or removes deployments with that tag, so models you add by hand are never touched, even when they share a name.
 
-## LiteLLM 裡的模型名稱
+## Model names in LiteLLM
 
-模型在 LiteLLM 的名稱（`model_name`）是「`SYNC_MODEL_PREFIX` + 短名稱」。短名稱只留模型 id 的最後一段，並去掉 `:free` / `-free` 後綴與 `~` 開頭：
+A model's name in LiteLLM (`model_name`) is `SYNC_MODEL_PREFIX` + its short name. The short name is the last segment of the model id, with any `:free` / `-free` suffix and leading `~` removed:
 
-| 供應商模型 id | LiteLLM 名稱（前綴空白時） |
+| Provider model id | LiteLLM name (empty prefix) |
 | :--- | :--- |
-| `google/gemma-4-31b-it:free`（OpenRouter） | `gemma-4-31b-it` |
-| `~z-ai/glm-latest:free`（OpenRouter） | `glm-latest` |
-| `openai/gpt-oss-120b`（Groq） | `gpt-oss-120b` |
+| `google/gemma-4-31b-it:free` (OpenRouter) | `gemma-4-31b-it` |
+| `~z-ai/glm-latest:free` (OpenRouter) | `glm-latest` |
+| `openai/gpt-oss-120b` (Groq) | `gpt-oss-120b` |
 
-**同名會合併成同一組**：不同供應商的同一個模型，或和手動加的模型同名時，LiteLLM 會把這些 deployment 當成同一組、輪流分配請求，等於自動多了免費的備援。不想合併時，設定 `SYNC_MODEL_PREFIX`（例如 `free/` → `free/gemma-4-31b-it`）。
+**Same names merge into one group**: when the same model comes from several providers, or shares a name with a model you added by hand, LiteLLM treats the deployments as one group and spreads requests across them, which gives you free fallbacks. If you don't want merging, set `SYNC_MODEL_PREFIX` (for example `free/` → `free/gemma-4-31b-it`).
 
-**額外的 model group**：設定 `SYNC_GROUP_NAME=free-chat` 後，通過健康檢查的免費模型也會加入 `free-chat`。用戶端只要呼叫 `free-chat`，LiteLLM 就會在所有免費模型間做負載平衡；其中一家額度用完時，會由其他家接手。試探加入時只用主要名稱，還沒驗證的模型不會接到 group 的流量。
+**Extra model group**: with `SYNC_GROUP_NAME=free-chat`, every free model that passes its health check is also added to `free-chat`. Clients can call `free-chat` and LiteLLM load-balances across all free models; when one provider runs out of quota, the others take over. Probes use only the primary name, so unverified models never receive group traffic.
 
-## 模型類型白名單
+## Modality allowlist
 
-每家供應商的 `allowed_modalities` 設定要收錄哪些模型類型，預設是 `["text->text", "text+image->text"]`。類型格式是「輸入以 `+` 連接，`->` 之後是輸出」，順序與大小寫不影響。discover 會把每個模型的類型記在 `models.modality`。
+Each provider's `allowed_modalities` sets which model modalities to collect. The default is `["text->text", "text+image->text"]`. The format is inputs joined with `+`, then `->`, then outputs; order and case don't matter. discover records each model's modality in `models.modality`.
 
-比對規則是「支援即可」：**模型的輸出必須和白名單項目完全相同，輸入只要包含白名單項目的所有輸入**。
+Matching uses "supports at least" semantics: **the model's outputs must equal the allowlist entry exactly, and its inputs must include all of the entry's inputs**.
 
-| 模型類型 | 預設白名單 | 說明 |
+| Model modality | Default allowlist | Notes |
 | :--- | :--- | :--- |
 | `text->text` | ✅ | |
 | `text+image->text` | ✅ | |
-| `text+image+video->text`（例如 Gemma 4） | ✅ | 多支援影片不影響 |
-| `text+audio->text+audio` | ❌ | 多輸出音訊 |
-| `audio->text`（語音轉文字）、`text->audio`（TTS） | ❌ | |
+| `text+image+video->text` (e.g. Gemma 4) | ✅ | Extra video input doesn't matter |
+| `text+audio->text+audio` | ❌ | Extra audio output |
+| `audio->text` (speech-to-text), `text->audio` (TTS) | ❌ | |
 
-- `text->text` 已經涵蓋所有「能接受文字、只輸出文字」的模型（包括看圖模型）。想只收能看圖的模型時，白名單只留 `["text+image->text"]`。
-- 白名單含 `"*"` 時不過濾類型；空值時用預設值；格式錯誤時該供應商的 discover 會失敗並記錄錯誤。
-- 各家的類型來源見[供應商](providers.md)。
+- `text->text` already covers every model that accepts text and outputs only text (vision models included). To collect only vision models, keep just `["text+image->text"]`.
+- An allowlist containing `"*"` disables modality filtering; an empty value falls back to the default; an invalid format makes that provider's discover fail with an error.
+- See [Providers](providers.md) for where each provider's modality data comes from.

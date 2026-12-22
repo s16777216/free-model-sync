@@ -1,6 +1,8 @@
-# 疑難排解
+# Troubleshooting
 
-先看兩個容器的狀態與 log：
+**English** | [繁體中文](zh-TW/troubleshooting.md)
+
+Start with the state and logs of both containers:
 
 ```bash
 docker compose ps
@@ -8,89 +10,91 @@ docker logs --tail 50 free-model-sync-hono
 docker logs --tail 50 free-model-sync-pocketbase
 ```
 
-## 啟動
+Messages shown by the service and the plugin page are in Traditional Chinese; this page quotes them with an English translation.
 
-### 連接埠被占用
+## Startup
 
-PocketBase 預設用宿主機的 8090。被占用時，在 `.env` 改 `PB_PORT`（例如 `8091`），再執行 `docker compose up -d`。plugin 的 3100 被占用時改 `PLUGIN_PORT`，記得 LiteLLM 註冊的 `url` 也要跟著改。
+### Port already in use
 
-### 改了 `.env` 卻沒有生效
+PocketBase uses host port 8090 by default. If it's taken, change `PB_PORT` in `.env` (for example to `8091`) and run `docker compose up -d`. If the plugin's 3100 is taken, change `PLUGIN_PORT`, and update the `url` registered in LiteLLM to match.
 
-容器只在建立時讀 `.env`。改完要執行 `docker compose up -d`（compose 發現設定變了會重建容器）；只用 `docker restart` 不會重新讀取。改了程式碼要加 `--build`。
+### Changes to `.env` have no effect
 
-### `/api/sync/*` 回 502
+Containers read `.env` only when they're created. After editing it, run `docker compose up -d` (compose recreates containers whose settings changed); `docker restart` doesn't re-read it. After changing code, add `--build`.
 
-PocketBase 連不到 hono。通常是 hono 啟動失敗而一直重啟，看 `docker logs free-model-sync-hono` 的錯誤，最常見的是必填的環境變數沒設。
+### `/api/sync/*` returns 502
 
-## 同步
+PocketBase can't reach hono. Usually hono failed to start and keeps restarting; check `docker logs free-model-sync-hono` for the error. The most common cause is a missing required environment variable.
 
-### 供應商被凍結，報告寫「LiteLLM 找不到具名憑證」
+## Syncing
 
-PocketBase `providers.litellm_credential` 的名稱要和 LiteLLM Credentials 頁面上的名稱**完全一致**（大小寫、空白都算）。
+### A provider is frozen with "LiteLLM 找不到具名憑證" (LiteLLM can't find the named credential)
 
-### 報告寫「尚未取得模型清單」或「模型清單已超過 N 小時沒有更新」
+The name in PocketBase's `providers.litellm_credential` must match the name on the LiteLLM Credentials page **exactly** (case and spaces included).
 
-apply 只相信最近的清單。先執行 discover，或直接用 `run`（discover + apply）。
+### The report says "尚未取得模型清單" (no model list yet) or "模型清單已超過 N 小時沒有更新" (the list hasn't been updated for N hours)
 
-### 同一批模型每次 apply 都出現在「撤回」
+apply only trusts recent lists. Run discover first, or just use `run` (discover + apply).
 
-它們的健康檢查遇到暫時性錯誤（限流、配額、過載、逾時），狀態不變、下次再試。等額度恢復後通常就會加入。如果是永久用不了（例如免費方案沒有配額的 Gemini Pro 一直回 429），在 Admin UI 把它設成 `blocked`，就不會再試。
+### The same models show up as "rejected" on every apply
 
-### 模型一直是 unhealthy
+Their health checks are hitting temporary errors (rate limits, quota, overload, timeouts), so their status stays the same and they're retried next time. They usually get added once quota recovers. If a model can never be used (for example a Gemini Pro model with no free-tier quota that always returns 429), set it to `blocked` in the Admin UI so it isn't retried.
 
-看 plugin 頁面模型表的「最近錯誤」，或 `models.last_error`。常見原因：
+### A model stays unhealthy
 
-| 錯誤 | 原因 | 處理 |
+Check "最近錯誤" (last error) in the models table on the plugin page, or `models.last_error`. Common causes:
+
+| Error | Cause | Fix |
 | :--- | :--- | :--- |
-| Mistral `tier_not_allowed` | 免費方案不包含這個模型 | 設成 `blocked` |
-| NVIDIA `404` | 模型沒有對你的帳號開放 | 設成 `blocked` |
-| Cloudflare 已棄用、需要同意授權條款、不在免費方案 | 模型本身的限制 | 需要同意條款的先到 Cloudflare 同意；其他設成 `blocked` |
-| Groq 要求接受條款 | 部分模型要先在 Groq Console 接受使用條款 | 到 Groq Console 接受，或設成 `blocked` |
-| OpenCode「Free usage limit reached… subscribe to OpenCode Go」 | 免費模型只給 OpenCode 自己的工具使用 | 停用 `opencode` 供應商 |
-| 沒有存取權限 | 帳號不能用這個模型 | 設成 `blocked` |
+| Mistral `tier_not_allowed` | The free tier doesn't include this model | Set it to `blocked` |
+| NVIDIA `404` | The model isn't enabled for your account | Set it to `blocked` |
+| Cloudflare: deprecated, license terms required, not on the free plan | Restrictions of the model itself | Accept the terms in Cloudflare where required; otherwise set it to `blocked` |
+| Groq asks you to accept terms | Some models require accepting terms in the Groq Console first | Accept them in the Groq Console, or set it to `blocked` |
+| OpenCode "Free usage limit reached… subscribe to OpenCode Go" | The free models are only for OpenCode's own tools | Disable the `opencode` provider |
+| No access | Your account can't use this model | Set it to `blocked` |
 
-unhealthy 的模型每隔 `HEALTHCHECK_INTERVAL_HOURS`（預設 24 小時）會再檢查一次，問題排除後會自動上線。
+Unhealthy models are rechecked every `HEALTHCHECK_INTERVAL_HOURS` (24 hours by default) and go live automatically once the problem is fixed.
 
-### 不想要某個模型
+### You don't want a particular model
 
-在 Admin UI 把它設成 `blocked`，下次 apply 就會從 LiteLLM 移除，之後也不會再加入。想排除一整類模型，改該供應商的 `exclude_pattern`。
+Set it to `blocked` in the Admin UI. The next apply removes it from LiteLLM and it won't be added again. To exclude a whole class of models, change that provider's `exclude_pattern`.
 
 ## LiteLLM plugin
 
-### LiteLLM 頁面顯示「localhost 拒絕連線」
+### The LiteLLM page says "localhost refused to connect"
 
-瀏覽器連到了 plugin 網址，但沒有程式在監聽。依序檢查：
+The browser reached the plugin URL, but nothing is listening. Check in order:
 
-1. `docker logs free-model-sync-hono` 有沒有 `LiteLLM plugin "free-model-sync" listening on http://0.0.0.0:3100`。
-   - 看到「PLUGIN_AUTH_KEY 未設定」：`.env` 沒有設金鑰，或容器還沒用新的 `.env` 重建。
-   - 看到「LiteLLM plugin 設定錯誤」：金鑰格式不對，應該是 44 個字元、以 `=` 結尾。常見的錯誤是把自己取的 `plugin_key` 或 `LITELLM_SALT_KEY` 本身貼進去，要貼的是[設定步驟](litellm-plugin.md#設定步驟)那行指令的輸出。
-2. `docker compose ps` 的 hono 有沒有 `0.0.0.0:3100->3100/tcp`。
-3. LiteLLM 註冊的 `url` 要是**瀏覽器**連得到的網址。LiteLLM 和瀏覽器不在同一台電腦時，`localhost` 指的是瀏覽器那台。
+1. Whether `docker logs free-model-sync-hono` contains `LiteLLM plugin "free-model-sync" listening on http://0.0.0.0:3100`.
+   - "PLUGIN_AUTH_KEY 未設定" (PLUGIN_AUTH_KEY is not set): `.env` has no key, or the container hasn't been recreated with the new `.env`.
+   - "LiteLLM plugin 設定錯誤" (LiteLLM plugin configuration error): the key has the wrong format; it should be 44 characters ending in `=`. A common mistake is pasting a self-chosen `plugin_key` or `LITELLM_SALT_KEY` itself; paste the output of the command in [Setup](litellm-plugin.md#setup) instead.
+2. Whether `docker compose ps` shows `0.0.0.0:3100->3100/tcp` for hono.
+3. Whether the `url` registered in LiteLLM is reachable from the **browser**. When LiteLLM and the browser are on different machines, `localhost` means the browser's machine.
 
-### 頁面顯示「一直沒有收到 LiteLLM 的登入資訊」
+### The page says "一直沒有收到 LiteLLM 的登入資訊" (never received sign-in info from LiteLLM)
 
-LiteLLM 沒有把 session claim 傳進來：
+LiteLLM didn't pass a session claim in:
 
-- LiteLLM 沒設定 `LITELLM_SALT_KEY`（LiteLLM 的 `/api/plugins/auth-token` 會回 503）。
-- LiteLLM 註冊的 plugin 名稱和 `PLUGIN_NAME` 不同（回 404）。
-- `PLUGIN_ALLOWED_ORIGINS` 沒有包含 LiteLLM UI 的 origin，頁面會忽略傳進來的訊息。
+- LiteLLM has no `LITELLM_SALT_KEY` (LiteLLM's `/api/plugins/auth-token` returns 503).
+- The plugin name registered in LiteLLM differs from `PLUGIN_NAME` (returns 404).
+- `PLUGIN_ALLOWED_ORIGINS` doesn't include the LiteLLM UI origin, so the page ignores the message.
 
-### 頁面顯示「無法驗證 LiteLLM 的身分」
+### The page says "無法驗證 LiteLLM 的身分" (couldn't verify the LiteLLM identity)
 
-claim 解不開。`PLUGIN_AUTH_KEY` 和 LiteLLM 的金鑰不一致：
+The claim couldn't be decrypted because `PLUGIN_AUTH_KEY` doesn't match LiteLLM's key:
 
-- 金鑰是用別的 `LITELLM_SALT_KEY` 算的（例如 LiteLLM 換過 salt key）。
-- 算金鑰時用的名稱和 `PLUGIN_NAME` 不同。
-- 兩邊主機的時鐘差太多（claim 只有 30 秒有效）。
+- The key was computed from a different `LITELLM_SALT_KEY` (for example, LiteLLM's salt key was changed).
+- The name used to compute the key differs from `PLUGIN_NAME`.
+- The two hosts' clocks are too far apart (a claim is valid for only 30 seconds).
 
-### 頁面顯示「需要 proxy_admin 角色」
+### The page says "需要 proxy_admin 角色" (proxy_admin role required)
 
-目前登入 LiteLLM 的使用者不是 `proxy_admin`。用管理者帳號登入，或在 `PLUGIN_ALLOWED_ROLES` 加入其他角色。
+The user signed in to LiteLLM isn't a `proxy_admin`. Sign in as an admin, or add other roles to `PLUGIN_ALLOWED_ROLES`.
 
-### iframe 一片空白，瀏覽器主控台寫被 `frame-ancestors` 擋下
+### The iframe is blank and the browser console says it was blocked by `frame-ancestors`
 
-`PLUGIN_ALLOWED_ORIGINS` 和 LiteLLM UI 的 origin 不一致。origin 是瀏覽器網址列的 `協定://主機:連接埠`，`localhost` 和 `127.0.0.1` 算不同的 origin。
+`PLUGIN_ALLOWED_ORIGINS` doesn't match the LiteLLM UI origin. The origin is `scheme://host:port` from the browser's address bar; `localhost` and `127.0.0.1` are different origins.
 
-### 頁面顯示「工作階段無效或已過期」
+### The page says "工作階段無效或已過期" (session invalid or expired)
 
-工作階段 token 過期（預設 8 小時），或 hono 重啟過。重新整理 LiteLLM 頁面即可。
+The session token expired (8 hours by default) or hono restarted. Reload the LiteLLM page.

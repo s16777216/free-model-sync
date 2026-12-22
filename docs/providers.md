@@ -1,55 +1,57 @@
-# 供應商
+# Providers
 
-## 判斷免費的方式
+**English** | [繁體中文](zh-TW/providers.md)
 
-| 供應商（`providers.name`） | 清單來源（都不需要金鑰） | 怎麼算免費 | LiteLLM model | 預設 |
+## How free models are identified
+
+| Provider (`providers.name`) | List source (no keys needed) | What counts as free | LiteLLM model | Default |
 | :--- | :--- | :--- | :--- | :--- |
-| `openrouter` | OpenRouter `/models` | `pricing.prompt` 與 `pricing.completion` 都剛好是 `0` | `openrouter/<id>` | 啟用 |
-| `groq` | LiteLLM 模型清單 | 免費方案可用所有模型 | `groq/<id>` | 啟用 |
-| `opencode` | OpenCode Zen `/models` | 文字輸入與輸出價格都是 `0`，且支援 chat completions | `openai/<id>`，deployment 帶 `api_base` | 停用 |
-| `nvidia` | NVIDIA NIM `/models`，類型與 context 由 models.dev 補 | 開發者方案可用所有模型 | `nvidia_nim/<id>` | 停用 |
-| `gemini` | LiteLLM 模型清單 | 免費方案可用的模型（不在免費方案內的會被健康檢查擋掉） | `gemini/<id>` | 停用 |
-| `mistral` | LiteLLM 模型清單 | 免費（Experiment）方案可用所有模型 | `mistral/<id>` | 停用 |
-| `cloudflare` | LiteLLM 模型清單（只取 `@cf/` 路徑） | 每日免費額度內可用所有模型 | `cloudflare/<id>` | 停用 |
+| `openrouter` | OpenRouter `/models` | `pricing.prompt` and `pricing.completion` are both exactly `0` | `openrouter/<id>` | Enabled |
+| `groq` | LiteLLM model list | Every model is available on the free tier | `groq/<id>` | Enabled |
+| `opencode` | OpenCode Zen `/models` | Text input and output prices are both `0`, and chat completions are supported | `openai/<id>`, with `api_base` on the deployment | Disabled |
+| `nvidia` | NVIDIA NIM `/models`, with modality and context from models.dev | Every model is available on the developer program | `nvidia_nim/<id>` | Disabled |
+| `gemini` | LiteLLM model list | Models available on the free tier (others are caught by the health check) | `gemini/<id>` | Disabled |
+| `mistral` | LiteLLM model list | Every model is available on the free (Experiment) tier | `mistral/<id>` | Disabled |
+| `cloudflare` | LiteLLM model list (`@cf/` paths only) | Every model is available within the daily free allowance | `cloudflare/<id>` | Disabled |
 
-**LiteLLM 模型清單**是 LiteLLM 公開維護的 [`model_prices_and_context_window.json`](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json)。Groq、Gemini、Mistral、Cloudflare 的 `/models` 都需要金鑰，所以改讀這份清單，取出該供應商、有前綴且未過棄用日期的模型。它比官方慢一點才更新，已下架的模型會被健康檢查擋掉。多家共用同一份，預設快取 5 分鐘（`COST_MAP_CACHE_SECONDS`）。
+The **LiteLLM model list** is LiteLLM's public [`model_prices_and_context_window.json`](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json). The `/models` endpoints of Groq, Gemini, Mistral and Cloudflare all require a key, so this list is used instead: it takes that provider's prefixed models whose deprecation date hasn't passed. It updates a bit later than the providers themselves; models that have been retired are caught by the health check. The providers share one copy, cached for 5 minutes by default (`COST_MAP_CACHE_SECONDS`).
 
-## 模型類型的來源
+## Where modality data comes from
 
-| 供應商 | 來源 |
+| Provider | Source |
 | :--- | :--- |
 | OpenRouter | `architecture.input_modalities` / `output_modalities` |
-| OpenCode Zen | 模型支援的 MIME 類型（image、audio、video、PDF） |
-| NVIDIA NIM | models.dev；查不到的當成 `text->text` |
-| Groq、Gemini、Mistral、Cloudflare | LiteLLM 模型清單的 `mode` 與 `supports_vision` 等欄位 |
+| OpenCode Zen | The MIME types each model supports (image, audio, video, PDF) |
+| NVIDIA NIM | models.dev; models not found there are treated as `text->text` |
+| Groq, Gemini, Mistral, Cloudflare | `mode`, `supports_vision` and similar fields in the LiteLLM model list |
 
-## 預設的 `exclude_pattern`
+## Default `exclude_pattern`
 
-排除別名重複與特殊用途的模型。可在 Admin UI 修改。
+These exclude duplicate aliases and special-purpose models. You can change them in the Admin UI.
 
-| 供應商 | 預設 | 排除什麼 |
+| Provider | Default | What it excludes |
 | :--- | :--- | :--- |
-| `openrouter` | `^openrouter/free$` | `openrouter/free` 會把每次請求隨機轉給某個免費模型，能力不固定 |
-| `groq` | `whisper\|tts\|guard\|orpheus` | 語音、安全防護模型 |
-| `nvidia` | `embed\|guard\|nemoguard\|clip\|retriever\|rerank\|…` | embedding、安全防護、偵測等非聊天模型（清單沒有類型資料，只能靠名稱排除） |
-| `gemini` | `deep-research\|robotics\|tts\|learnlm\|…` | 研究代理、機器人、TTS、實驗版 |
-| `mistral` | `-\d{4}$\|fim\|vibe-cli\|labs-\|mamba` | 帶日期的版本（保留 `-latest` 等別名）、FIM 補全、CLI 專用 |
-| `cloudflare` | `lora\|guard\|llama-2-\|fp16\|int8` | LoRA 基底、安全防護、舊版量化模型 |
+| `openrouter` | `^openrouter/free$` | `openrouter/free` routes each request to a random free model, so its capabilities aren't stable |
+| `groq` | `whisper\|tts\|guard\|orpheus` | Speech and safety models |
+| `nvidia` | `embed\|guard\|nemoguard\|clip\|retriever\|rerank\|…` | Embedding, safety, detection and other non-chat models (the list has no modality data, so names are the only signal) |
+| `gemini` | `deep-research\|robotics\|tts\|learnlm\|…` | Research agents, robotics, TTS, experimental versions |
+| `mistral` | `-\d{4}$\|fim\|vibe-cli\|labs-\|mamba` | Dated versions (aliases like `-latest` are kept), FIM completion, CLI-only models |
+| `cloudflare` | `lora\|guard\|llama-2-\|fp16\|int8` | LoRA base models, safety models, older quantized models |
 
-## LiteLLM 具名憑證
+## LiteLLM named credentials
 
-每家要在 LiteLLM UI 的 **Credentials** 頁面建立具名憑證，名稱填進 PocketBase 的 `providers.litellm_credential`。
+Create a named credential for each provider on the **Credentials** page of the LiteLLM UI, and put its name in PocketBase's `providers.litellm_credential`.
 
-- **Cloudflare**：憑證要帶 `api_base: https://api.cloudflare.com/client/v4/accounts/<帳號 ID>/ai/run/`。
-- **OpenCode Zen**：憑證只需要金鑰。LiteLLM 不會把憑證裡的 `api_base` 套用到 `openai/` 模型（請求會送到 OpenAI 官方），所以同步服務直接在 deployment 上寫 `api_base`（預設 `https://opencode.ai/inference/openai/v1`，可用 `OPENCODE_API_BASE` 修改）。
+- **Cloudflare**: the credential needs `api_base: https://api.cloudflare.com/client/v4/accounts/<account ID>/ai/run/`.
+- **OpenCode Zen**: the credential only needs the key. LiteLLM does not apply a credential's `api_base` to `openai/` models (requests would go to OpenAI itself), so the sync service writes `api_base` on the deployment instead (default `https://opencode.ai/inference/openai/v1`, configurable with `OPENCODE_API_BASE`).
 
-## 各家注意事項
+## Provider caveats
 
-- **OpenRouter**：免費模型每天約 50 次請求（儲值滿 10 美元後提高到 1,000 次），LiteLLM 做的健康檢查也算在內。discover 不吃額度，可以常跑；apply 不要太頻繁。
-- **OpenCode Zen**：免費模型主要給 OpenCode 自己的工具使用。透過 API 呼叫很快會回「Free usage limit reached… subscribe to OpenCode Go」，被當成限流而每次 apply 都重試。實測無法穩定使用，建議保持停用。
-- **NVIDIA NIM**：清單是所有公開模型，但不是每個模型都對你的帳號開放；沒開放的會回 404 而成為 unhealthy。部分模型回應很慢，健康檢查可能逾時，會被當成暫時性錯誤而重試。
-- **Gemini**：部分 Pro 模型不在免費方案內，會回 429（沒有配額），每次 apply 都會重試。確定用不了就設成 `blocked`。
-- **Mistral**：免費方案不包含所有模型，不包含的會回 `tier_not_allowed` 而成為 unhealthy。
-- **Cloudflare**：已棄用、需要先同意授權條款，或不在免費方案內的模型會成為 unhealthy。
+- **OpenRouter**: free models allow about 50 requests per day (1,000 after a $10 top-up), and LiteLLM's health checks count toward that. discover uses no quota and can run often; don't run apply too frequently.
+- **OpenCode Zen**: the free models are mainly for OpenCode's own tools. Calling them through the API quickly returns "Free usage limit reached… subscribe to OpenCode Go", which is treated as a rate limit and retried on every apply. In testing they couldn't be used reliably, so keep this provider disabled.
+- **NVIDIA NIM**: the list includes every public model, but not all of them are enabled for your account; those return 404 and become unhealthy. Some models respond slowly, so health checks may time out; timeouts are treated as temporary errors and retried.
+- **Gemini**: some Pro models aren't on the free tier and return 429 (no quota), so they're retried on every apply. If you're sure you can't use them, set them to `blocked`.
+- **Mistral**: the free tier doesn't include every model; excluded ones return `tier_not_allowed` and become unhealthy.
+- **Cloudflare**: deprecated models, models that require accepting license terms first, and models outside the free plan become unhealthy.
 
-更多錯誤訊息的處理方式見[疑難排解](troubleshooting.md#模型一直是-unhealthy)。
+See [Troubleshooting](troubleshooting.md#a-model-stays-unhealthy) for how to handle more error messages.

@@ -1,73 +1,75 @@
-# 開發
+# Development
 
-## 本機開發與測試
+**English** | [繁體中文](zh-TW/development.md)
+
+## Local development and tests
 
 ```bash
 npm install
 npm run typecheck
-npm test          # 單元測試與路由測試
-npm run dev       # 讀 .env，監看檔案變更
+npm test          # unit and route tests
+npm run dev       # reads .env and watches for changes
 ```
 
-E2E 測試會啟動真的 PocketBase，加上一個模擬 OpenRouter、LiteLLM 公開模型清單和 LiteLLM 管理 API 的假伺服器，不會呼叫任何外部服務。PocketBase 版本要和 `pocketbase/Dockerfile` 一致（`0.40.6`）：
+The E2E tests start a real PocketBase plus a fake server that mimics OpenRouter, the LiteLLM public model list and the LiteLLM admin API, so no external service is called. The PocketBase version must match `pocketbase/Dockerfile` (`0.40.6`):
 
 ```powershell
 $env:PB_BIN="C:\path\to\pocketbase.exe"; npm run test:e2e
 ```
 
-## 內部 API
+## Internal API
 
-PocketBase 的 `pb_hooks/sync.pb.js` 驗證 superuser 後，帶著 `X-Webhook-Secret` 轉給 Hono 的內部 API：
+PocketBase's `pb_hooks/sync.pb.js` checks the superuser and forwards the request to Hono's internal API with `X-Webhook-Secret`:
 
-| 路由 | 說明 |
+| Route | Description |
 | :--- | :--- |
-| `POST /discover` | 啟動 discover |
-| `POST /apply` `{"dryRun"}` | 啟動 apply |
-| `POST /run` `{"dryRun"}` | 依序啟動 discover 與 apply |
-| `GET /status` | 執行狀態與最近一次報告 |
-| `GET /health` | 存活檢查 |
+| `POST /discover` | Start discover |
+| `POST /apply` `{"dryRun"}` | Start apply |
+| `POST /run` `{"dryRun"}` | Start discover, then apply |
+| `GET /status` | Job status and latest reports |
+| `GET /health` | Liveness check |
 
-## 新增供應商
+## Adding a provider
 
-1. 在 `src/clients/` 實作 `ProviderAdapter`：
-   - `listFreeModels()`：回傳免費模型（id、context 長度、模型類型）。最好找不需要金鑰的清單來源；健康檢查一律由 LiteLLM 處理。
-   - `toLitellmModel(id)`：轉成 LiteLLM 的 `model`，例如 `groq/<id>`。
-   - `litellmParams(id)`（選用）：要額外寫在 deployment `litellm_params` 的參數，例如 OpenCode 的 `api_base`。
-   - 清單來源是 LiteLLM 模型清單時，在 `COST_MAP_PROVIDERS` 加一筆即可。
-2. 在 `src/container.ts` 的 `createAdapters()` 註冊。
-3. 新增一個 migration（不要改已經套用過的）：
-   - 把名稱加進 `providers.name` 和 `models.provider` 的 select 選項。
-   - 建立預設的 `providers` 紀錄（建議預設停用，含 `litellm_credential` 與 `exclude_pattern`）。
-   - 寫好 down migration。
-4. 在 LiteLLM 建立具名憑證，名稱和 `litellm_credential` 一致。
-5. 在 [供應商](providers.md) 補上這家的說明。
+1. Implement a `ProviderAdapter` in `src/clients/`:
+   - `listFreeModels()`: return the free models (id, context length, modality). Prefer a list source that needs no key; health checks are always done by LiteLLM.
+   - `toLitellmModel(id)`: convert to a LiteLLM `model`, for example `groq/<id>`.
+   - `litellmParams(id)` (optional): extra parameters to write into the deployment's `litellm_params`, such as OpenCode's `api_base`.
+   - If the list source is the LiteLLM model list, just add an entry to `COST_MAP_PROVIDERS`.
+2. Register it in `createAdapters()` in `src/container.ts`.
+3. Add a new migration (never edit one that has already been applied):
+   - Add the name to the select options of `providers.name` and `models.provider`.
+   - Create a default `providers` record (disabled by default is recommended, with `litellm_credential` and `exclude_pattern`).
+   - Write the down migration.
+4. Create a named credential in LiteLLM whose name matches `litellm_credential`.
+5. Document the provider in [Providers](providers.md) (and the [Traditional Chinese version](zh-TW/providers.md)).
 
-## 目錄結構
+## Project layout
 
 ```text
 free-model-sync/
-├── docs/                             # 文件
+├── docs/                             # documentation (English); docs/zh-TW/ has the Traditional Chinese version
 ├── pocketbase/
 │   ├── pb_hooks/
-│   │   ├── sync.pb.js                # /api/sync/*（superuser 專用）
-│   │   └── hono.js                   # 共用的轉發函式（handler 內 require）
-│   └── pb_migrations/                # collections、預設供應商與後續欄位變更
+│   │   ├── sync.pb.js                # /api/sync/* (superuser only)
+│   │   └── hono.js                   # shared forwarding helper (required inside handlers)
+│   └── pb_migrations/                # collections, default providers and later schema changes
 ├── src/
-│   ├── index.ts                      # 啟動內部 API 與 plugin
-│   ├── app.ts                        # 內部 API：/discover、/apply、/run、/status
-│   ├── plugin/                       # LiteLLM plugin：頁面、claim 驗證（Fernet）、工作階段
-│   ├── container.ts                  # 手動 DI 與環境變數
-│   ├── domain/                       # 領域物件、模型類型、短名稱規則
+│   ├── index.ts                      # starts the internal API and the plugin
+│   ├── app.ts                        # internal API: /discover, /apply, /run, /status
+│   ├── plugin/                       # LiteLLM plugin: page, claim verification (Fernet), sessions
+│   ├── container.ts                  # manual DI and environment variables
+│   ├── domain/                       # domain types, modalities, short-name rules
 │   ├── ports/                        # ProviderAdapter / LitellmAdmin / ModelStore
-│   ├── clients/                      # 各供應商 adapter 與 LiteLLM 管理 API client
-│   ├── repos/pb-model-store.repo.ts  # PocketBase 實作
+│   ├── clients/                      # provider adapters and the LiteLLM admin API client
+│   ├── repos/pb-model-store.repo.ts  # PocketBase implementation
 │   └── services/
-│       ├── discovery.service.ts      # 取得模型清單
-│       ├── apply.service.ts          # 更新 LiteLLM
-│       ├── sync-jobs.ts              # 背景執行、互斥、寫入 sync_runs
-│       ├── status.service.ts         # plugin 頁面用的唯讀狀態彙整
-│       └── reconcile.ts              # 純函式：差異比對、過濾、健康狀態轉換
+│       ├── discovery.service.ts      # discover model lists
+│       ├── apply.service.ts          # update LiteLLM
+│       ├── sync-jobs.ts              # background execution, mutual exclusion, sync_runs
+│       ├── status.service.ts         # read-only overview for the plugin page
+│       └── reconcile.ts              # pure functions: diffing, filtering, health transitions
 └── test/
-    ├── support/                      # E2E 啟動器與假的外部服務
+    ├── support/                      # E2E launcher and fake external services
     └── e2e/sync.test.ts
 ```
