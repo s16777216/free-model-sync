@@ -51,6 +51,46 @@ PocketBase 是「應該有哪些模型」的唯一依據：discover 負責寫入
 
 `dryRun: true` 時，apply 不改動 LiteLLM、不寫入 `models`，也不做健康檢查（健康檢查要先加入 LiteLLM 才能做），新增清單只是候選。
 
+## LiteLLM plugin
+
+選用功能：在 LiteLLM Admin UI 的側邊欄多一個「Free Model Sync」頁面，可以看供應商、模型狀態和最近的工作紀錄，並觸發 discover、試跑、apply 與 run。需要 LiteLLM v1.89.3 以後的版本（[LiteLLM Plugins](https://docs.litellm.ai/docs/proxy/plugins)）。
+
+**運作方式**
+
+1. LiteLLM UI 用 iframe 直接載入 plugin 的網址，所以這個網址必須**讓瀏覽器連得到**（例如 `http://localhost:3100`），不是容器之間的內網位址。
+2. LiteLLM UI 向 LiteLLM 取得 30 秒有效的 session claim，用 postMessage 傳進 iframe。claim 用 `HMAC-SHA256(LITELLM_SALT_KEY, plugin 名稱)` 推導出的 Fernet 金鑰加密，只帶使用者 id 和角色，不帶 LiteLLM 金鑰。
+3. 頁面把 claim 交給 `POST /api/plugin-auth`，驗證通過、角色是 `proxy_admin`（`PLUGIN_ALLOWED_ROLES`）才發本服務的工作階段 token（預設 8 小時），之後用它呼叫 `/api/overview` 與 `/api/sync/*`。
+
+plugin 和內部 API 分開監聽：內部 API（`:3000`）仍然只給 PocketBase 呼叫；plugin（`:3100`）對瀏覽器開放，所有 API 都要工作階段 token。
+
+**設定步驟**
+
+1. LiteLLM 要設定 `LITELLM_SALT_KEY`（沒設時 LiteLLM 無法發 claim）。
+2. 在 LiteLLM 的容器裡算出 plugin 金鑰，貼到 free-model-sync 的 `.env` 的 `PLUGIN_AUTH_KEY`。plugin 名稱要和 `PLUGIN_NAME` 相同：
+   ```bash
+   docker exec <litellm 容器> python -c "import os,hmac,hashlib,base64; print(base64.urlsafe_b64encode(hmac.new(os.environ['LITELLM_SALT_KEY'].encode(), b'free-model-sync', hashlib.sha256).digest()).decode())"
+   ```
+   這個金鑰只能解開給這個 plugin 的 claim，推不回 `LITELLM_SALT_KEY`。
+3. `.env` 的 `PLUGIN_ALLOWED_ORIGINS` 填 LiteLLM Admin UI 的 origin（例如 `http://localhost:4000`），只允許它嵌入頁面。
+4. 重建並啟動 hono：`docker compose up -d --build hono`。
+5. 在 LiteLLM 註冊 plugin（`config.yaml`，或 Admin Settings > Plugins）：
+   ```yaml
+   general_settings:
+     plugins:
+       - name: free-model-sync          # 與 PLUGIN_NAME 相同
+         display_name: Free Model Sync
+         url: http://localhost:3100     # 瀏覽器連得到的網址
+   ```
+   LiteLLM 的 `plugin_key` **留空**。它只在 LiteLLM 透過 `/plugin-proxy/<name>/*` 轉發時使用，這個 plugin 用不到；它和 `PLUGIN_AUTH_KEY` 不是同一把金鑰，`PLUGIN_AUTH_KEY` 不能自己取，一定要依步驟 2 算出來。
+
+| plugin 路由 | 驗證 | 說明 |
+| :--- | :--- | :--- |
+| `GET /` | 不需要 | 頁面本身（未登入時不會顯示任何資料） |
+| `GET /api/plugin-manifest` | 不需要 | 名稱、版本與側邊欄項目 |
+| `POST /api/plugin-auth` | session claim | 換發工作階段 token |
+| `GET /api/overview` | 工作階段 token | 供應商、模型與最近 10 筆工作紀錄 |
+| `POST /api/sync/discover`、`/api/sync/apply`、`/api/sync/run` | 工作階段 token | 觸發工作，參數同上面的 API |
+
 ## 同步規則
 
 **discover**
@@ -224,6 +264,12 @@ curl http://localhost:8091/api/sync/status -H "Authorization: <token>"
 | `HEALTHCHECK_INTERVAL_HOURS` | `24` | 已上線、unhealthy 的模型多久重新檢查一次 |
 | `HEALTHCHECK_FAIL_THRESHOLD` | `2` | 已上線模型連續失敗幾次才移除 |
 | `DISCOVERY_MAX_AGE_HOURS` | `24` | apply 時，清單超過幾小時沒更新就凍結該供應商 |
+| `PLUGIN_AUTH_KEY` | （空） | LiteLLM plugin 金鑰；留空時不啟動 plugin |
+| `PLUGIN_NAME` / `PLUGIN_DISPLAY_NAME` | `free-model-sync` / `Free Model Sync` | plugin 名稱（與 LiteLLM 註冊的相同）與頁面標題 |
+| `PLUGIN_ALLOWED_ORIGINS` | （空，不限制） | 允許嵌入 plugin 頁面的 LiteLLM UI origin，逗號分隔 |
+| `PLUGIN_ALLOWED_ROLES` | `proxy_admin` | 可以使用 plugin 的 LiteLLM 角色，逗號分隔 |
+| `PLUGIN_SESSION_HOURS` | `8` | 工作階段 token 的有效時數 |
+| `PLUGIN_PORT` | `3100` | plugin 頁面對宿主機開放的連接埠 |
 | `MODEL_COST_MAP_URL` | LiteLLM GitHub 上的 json | LiteLLM 模型清單來源（Groq、Gemini、Mistral、Cloudflare），可改成鏡像 |
 | `COST_MAP_CACHE_SECONDS` | `300` | LiteLLM 模型清單的快取秒數 |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenRouter 清單來源 |
@@ -267,6 +313,7 @@ free-model-sync/
 │   └── pb_migrations/                # collections、預設供應商與後續欄位變更
 ├── src/
 │   ├── app.ts                        # /discover、/apply、/run、/status
+│   ├── plugin/                       # LiteLLM plugin：頁面、claim 驗證（Fernet）、工作階段
 │   ├── container.ts                  # 手動 DI 與環境變數
 │   ├── domain/                       # 領域物件、模型類型、短名稱規則
 │   ├── ports/                        # ProviderAdapter / LitellmAdmin / ModelStore
@@ -276,6 +323,7 @@ free-model-sync/
 │       ├── discovery.service.ts      # 取得模型清單
 │       ├── apply.service.ts          # 更新 LiteLLM
 │       ├── sync-jobs.ts              # 背景執行、互斥、寫入 sync_runs
+│       ├── status.service.ts         # plugin 頁面用的唯讀狀態彙整
 │       └── reconcile.ts              # 純函式：差異比對、過濾、健康狀態轉換
 └── test/
     ├── support/                      # E2E 啟動器與假的外部服務

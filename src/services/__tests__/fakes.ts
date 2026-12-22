@@ -95,6 +95,7 @@ export class MemoryStore implements ModelStore {
   finishRun = vi.fn(async (r: SyncReport) => {
     this.runs.push(r);
   });
+  listRecentRuns = vi.fn(async (limit: number) => [...this.runs].reverse().slice(0, limit));
 
   add(...models: Partial<TrackedModel>[]) {
     for (const m of models) this.models.push(tracked({ id: `rec${++this.seq}`, ...m }));

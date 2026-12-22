@@ -4,6 +4,7 @@ import type {
   JobKind,
   ProviderConfig,
   SyncReport,
+  SyncRunRecord,
   TrackedModel,
 } from '../domain/model.js';
 
@@ -23,4 +24,6 @@ export interface ModelStore {
   ): Promise<void>;
   createRun(kind: JobKind, dryRun: boolean): Promise<string>;
   finishRun(report: SyncReport): Promise<void>;
+  /** 最近的工作紀錄，新的在前（包含還在執行中的） */
+  listRecentRuns(limit: number): Promise<SyncRunRecord[]>;
 }

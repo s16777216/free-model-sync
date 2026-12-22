@@ -5,6 +5,7 @@ import type {
   JobKind,
   ProviderConfig,
   SyncReport,
+  SyncRunRecord,
   TrackedModel,
 } from '../domain/model.js';
 import type { ModelStore } from '../ports/model-store.port.js';
@@ -56,6 +57,47 @@ function providerToDomain(r: PbProviderRecord): ProviderConfig {
     // PocketBase 的空日期是空字串
     lastDiscoveredAt: r.last_discovered_at || null,
     lastDiscoveryError: r.last_discovery_error ?? '',
+  };
+}
+
+interface PbRunRecord {
+  id: string;
+  kind: JobKind | '';
+  status: SyncRunRecord['status'];
+  dry_run: boolean;
+  started: string;
+  finished: string;
+  providers: unknown;
+  newly_listed: unknown;
+  delisted: unknown;
+  added: unknown;
+  removed: unknown;
+  rejected: unknown;
+  errors: unknown;
+}
+
+const jsonList = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+
+function runToDomain(r: PbRunRecord): SyncRunRecord {
+  return {
+    runId: r.id,
+    // 早期的紀錄沒有 kind，當時只有合併的同步，視為 apply
+    kind: r.kind || 'apply',
+    dryRun: r.dry_run,
+    status: r.status,
+    startedAt: r.started,
+    finishedAt: r.finished || null,
+    providers:
+      r.providers && typeof r.providers === 'object' && !Array.isArray(r.providers)
+        ? (r.providers as SyncRunRecord['providers'])
+        : {},
+    newlyListed: jsonList(r.newly_listed),
+    delisted: jsonList(r.delisted),
+    added: jsonList(r.added),
+    removed: jsonList(r.removed),
+    rejected: jsonList(r.rejected),
+    errors: jsonList(r.errors),
   };
 }
 
@@ -184,5 +226,13 @@ export class PocketBaseModelStore implements ModelStore {
       rejected: report.rejected,
       errors: report.errors,
     });
+  }
+
+  async listRecentRuns(limit: number): Promise<SyncRunRecord[]> {
+    await this.ensureAuth();
+    const page = await this.pb
+      .collection('sync_runs')
+      .getList<PbRunRecord>(1, limit, { sort: '-started,-created', skipTotal: true });
+    return page.items.map(runToDomain);
   }
 }

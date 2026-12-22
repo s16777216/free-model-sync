@@ -9,6 +9,7 @@ import type { ProviderAdapter } from './ports/provider-adapter.port.js';
 import { PocketBaseModelStore } from './repos/pb-model-store.repo.js';
 import { ApplyService } from './services/apply.service.js';
 import { DiscoveryService } from './services/discovery.service.js';
+import { StatusService } from './services/status.service.js';
 import { SyncJobs } from './services/sync-jobs.js';
 
 // 預設使用 console，日後上線可直接在這裡無痛替換為 pino
@@ -101,9 +102,10 @@ export function createServices() {
     discoveryMaxAgeMs: numberEnv('DISCOVERY_MAX_AGE_HOURS', 24) * 3_600_000,
   });
   const jobs = new SyncJobs(discovery, apply, store, logger);
+  const status = new StatusService(store, jobs);
 
   // 只暴露抽象/Service，不直接對路由層暴露具體的 PocketBase 實例（符合 DIP）
-  return { logger, jobs };
+  return { logger, jobs, status };
 }
 
 export type Services = ReturnType<typeof createServices>;

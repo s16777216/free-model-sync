@@ -1,10 +1,23 @@
+import { createCipheriv, createHmac, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MANAGED_BY } from '../../src/clients/litellm-admin.client.js';
+import { createPluginApp } from '../../src/plugin/app.js';
 import { startStack, type TestStack } from '../support/stack.js';
 
 const byName = <T extends { [key: string]: any }>(list: T[], name: string): T => list.find((p) => p.name === name)!;
 
 const pbBin = process.env.PB_BIN;
+
+/** 模擬 LiteLLM 發出的 session claim（Fernet，金鑰是 HMAC-SHA256(LITELLM_SALT_KEY, plugin 名稱)） */
+function litellmClaim(key: Buffer, payload: object): string {
+  const iv = randomBytes(16);
+  const cipher = createCipheriv('aes-128-cbc', key.subarray(16), iv);
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(payload)), cipher.final()]);
+  const ts = Buffer.alloc(8);
+  ts.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000)));
+  const body = Buffer.concat([Buffer.from([0x80]), ts, iv, ciphertext]);
+  return Buffer.concat([body, createHmac('sha256', key.subarray(0, 16)).update(body).digest()]).toString('base64url');
+}
 
 describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM', () => {
   let stack: TestStack;
@@ -244,5 +257,52 @@ describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM'
     expect(first.status).toBe(202);
     expect(second.status).toBe(409);
     await stack.services.jobs.waitForIdle();
+  });
+
+  it('LiteLLM plugin：用 session claim 登入，看到 PocketBase 的狀態並觸發 sync', async () => {
+    const key = createHmac('sha256', 'e2e-salt').update('free-model-sync').digest();
+    const app = createPluginApp(stack.services, {
+      name: 'free-model-sync',
+      displayName: 'Free Model Sync',
+      version: 'test',
+      authKey: key,
+      allowedOrigins: [],
+      allowedRoles: ['proxy_admin'],
+      sessionTtlSeconds: 60,
+    });
+    const claim = litellmClaim(key, {
+      plugin: 'free-model-sync',
+      user_id: 'admin',
+      user_role: 'proxy_admin',
+      exp: Math.floor(Date.now() / 1000) + 30,
+    });
+    const login = await app.request('/api/plugin-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_claim: claim }),
+    });
+    expect(login.status).toBe(200);
+    const { token } = (await login.json()) as { token: string };
+    const headers = { Authorization: `Bearer ${token}` };
+
+    const started = await app.request('/api/sync/discover', { method: 'POST', headers });
+    expect(started.status).toBe(202);
+    await stack.services.jobs.waitForIdle();
+
+    const overview = (await (await app.request('/api/overview', { headers })).json()) as any;
+    expect(overview.running).toBeNull();
+    const groq = byName(overview.providers, 'groq');
+    const groqModels = overview.models.filter((m: any) => m.provider === 'groq');
+    expect(groq.enabled).toBe(true);
+    expect(Object.values(groq.counts as Record<string, number>).reduce((x, y) => x + y, 0)).toBe(groqModels.length);
+    expect(groq.counts.removed).toBe(groqModels.filter((m: any) => m.status === 'removed').length);
+    expect(groq.counts.removed).toBeGreaterThan(0);
+    expect(overview.models.some((m: any) => m.modelId === 'llama-new' && m.blocked)).toBe(true);
+    // 最近的工作來自 sync_runs，新的在前
+    expect(overview.runs[0]).toMatchObject({ kind: 'discover', dryRun: false });
+    expect(overview.runs[0].status).not.toBe('running');
+    expect(overview.runs.length).toBe(10);
+    const kinds = new Set(overview.runs.map((r: any) => r.kind));
+    expect(kinds).toEqual(new Set(['discover', 'apply']));
   });
 });

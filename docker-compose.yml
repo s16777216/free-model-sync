@@ -25,9 +25,12 @@ services:
       dockerfile: Dockerfile
     container_name: free-model-sync-hono
     restart: unless-stopped
-    # 不對外映射 ports，僅透過內部網路供 PocketBase 呼叫
+    # 內部 API（:3000）不對外映射，僅透過內部網路供 PocketBase 呼叫。
+    # LiteLLM plugin 頁面（:3100）由瀏覽器直接連線；沒設定 PLUGIN_AUTH_KEY 時不會啟動。
     expose:
       - "3000"
+    ports:
+      - "${PLUGIN_PORT:-3100}:3100"
     environment:
       - HONO_PORT=3000
       - INTERNAL_SECRET=${INTERNAL_SECRET:?請先建立 .env 並設定 INTERNAL_SECRET（copy .env.example .env）}
@@ -41,6 +44,13 @@ services:
       - HEALTHCHECK_INTERVAL_HOURS=${HEALTHCHECK_INTERVAL_HOURS:-24}
       - HEALTHCHECK_FAIL_THRESHOLD=${HEALTHCHECK_FAIL_THRESHOLD:-2}
       - DISCOVERY_MAX_AGE_HOURS=${DISCOVERY_MAX_AGE_HOURS:-24}
+      - PLUGIN_PORT=3100
+      - PLUGIN_AUTH_KEY=${PLUGIN_AUTH_KEY:-}
+      - PLUGIN_NAME=${PLUGIN_NAME:-free-model-sync}
+      - PLUGIN_DISPLAY_NAME=${PLUGIN_DISPLAY_NAME:-Free Model Sync}
+      - PLUGIN_ALLOWED_ORIGINS=${PLUGIN_ALLOWED_ORIGINS:-}
+      - PLUGIN_ALLOWED_ROLES=${PLUGIN_ALLOWED_ROLES:-proxy_admin}
+      - PLUGIN_SESSION_HOURS=${PLUGIN_SESSION_HOURS:-8}
     # 讓容器能用 host.docker.internal 連到宿主機上的 LiteLLM（Linux 需要這行）
     extra_hosts:
       - "host.docker.internal:host-gateway"

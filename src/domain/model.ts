@@ -99,6 +99,12 @@ export interface ProviderSummary {
   error?: string;
 }
 
+/** sync_runs 的一筆紀錄；status 多了執行中，finishedAt 在執行中時是 null */
+export interface SyncRunRecord extends Omit<SyncReport, 'status' | 'finishedAt'> {
+  status: SyncReport['status'] | 'running';
+  finishedAt: string | null;
+}
+
 export interface SyncReport {
   runId: string;
   kind: JobKind;
