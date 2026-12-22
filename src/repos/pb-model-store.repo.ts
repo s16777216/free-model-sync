@@ -1,0 +1,188 @@
+import type PocketBase from 'pocketbase';
+import type {
+  DiscoveryFields,
+  HealthFields,
+  JobKind,
+  ProviderConfig,
+  SyncReport,
+  TrackedModel,
+} from '../domain/model.js';
+import type { ModelStore } from '../ports/model-store.port.js';
+import { DEFAULT_ALLOWED_MODALITIES } from '../domain/modality.js';
+
+// PocketBase 原始資料表結構（僅限 Repo 內部使用，不向外洩漏）
+interface PbProviderRecord {
+  id: string;
+  name: string;
+  enabled: boolean;
+  mode: 'auto' | 'manual' | '';
+  include_pattern: string;
+  exclude_pattern: string;
+  allowed_modalities: unknown;
+  healthcheck: boolean;
+  litellm_credential: string;
+  last_discovered_at: string;
+  last_discovery_error: string;
+}
+
+interface PbModelRecord {
+  id: string;
+  provider: string;
+  model_id: string;
+  listed: boolean;
+  modality: string;
+  pinned: boolean;
+  blocked: boolean;
+  status: TrackedModel['status'] | '';
+  context_length: number;
+  fail_count: number;
+  last_seen: string;
+  last_checked: string;
+  last_error: string;
+}
+
+function providerToDomain(r: PbProviderRecord): ProviderConfig {
+  return {
+    id: r.id,
+    name: r.name,
+    enabled: r.enabled,
+    mode: r.mode || 'auto',
+    includePattern: r.include_pattern ?? '',
+    excludePattern: r.exclude_pattern ?? '',
+    allowedModalities: toStringList(r.allowed_modalities),
+    healthcheck: r.healthcheck,
+    // 沒填時預設與供應商同名
+    credentialName: r.litellm_credential?.trim() || r.name,
+    // PocketBase 的空日期是空字串
+    lastDiscoveredAt: r.last_discovered_at || null,
+    lastDiscoveryError: r.last_discovery_error ?? '',
+  };
+}
+
+function modelToDomain(r: PbModelRecord): TrackedModel {
+  return {
+    id: r.id,
+    provider: r.provider,
+    modelId: r.model_id,
+    listed: r.listed,
+    modality: r.modality ?? '',
+    pinned: r.pinned,
+    blocked: r.blocked,
+    // 在 Admin UI 手動新增、沒選狀態的紀錄視為剛探索到
+    status: r.status || 'discovered',
+    contextLength: r.context_length || null,
+    failCount: r.fail_count ?? 0,
+    lastSeen: r.last_seen || null,
+    lastChecked: r.last_checked || null,
+    lastError: r.last_error ?? '',
+  };
+}
+
+/** allowed_modalities 是 JSON 欄位：接受字串陣列；空值或格式不對時用預設白名單 */
+function toStringList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    const list = value.filter((v): v is string => typeof v === 'string' && v.trim() !== '');
+    if (list.length > 0) return list;
+  }
+  return DEFAULT_ALLOWED_MODALITIES;
+}
+
+const discoveryToRecord = (f: DiscoveryFields) => ({
+  listed: f.listed,
+  modality: f.modality,
+  last_seen: f.lastSeen ?? '',
+  context_length: f.contextLength ?? 0,
+});
+
+const healthToRecord = (f: HealthFields) => ({
+  status: f.status,
+  fail_count: f.failCount,
+  last_checked: f.lastChecked ?? '',
+  last_error: f.lastError.slice(0, 2000),
+});
+
+export class PocketBaseModelStore implements ModelStore {
+  constructor(
+    private readonly pb: PocketBase,
+    private readonly ensureAuth: () => Promise<void>,
+  ) {}
+
+  async listProviders(): Promise<ProviderConfig[]> {
+    await this.ensureAuth();
+    const records = await this.pb
+      .collection('providers')
+      .getFullList<PbProviderRecord>({ sort: 'name' });
+    return records.map(providerToDomain);
+  }
+
+  async listModels(): Promise<TrackedModel[]> {
+    await this.ensureAuth();
+    const records = await this.pb
+      .collection('models')
+      .getFullList<PbModelRecord>({ sort: 'provider,model_id' });
+    return records.map(modelToDomain);
+  }
+
+  async createModel(m: TrackedModel): Promise<string> {
+    await this.ensureAuth();
+    const created = await this.pb.collection('models').create<PbModelRecord>({
+      provider: m.provider,
+      model_id: m.modelId,
+      pinned: m.pinned,
+      blocked: m.blocked,
+      ...discoveryToRecord(m),
+      ...healthToRecord(m),
+    });
+    return created.id;
+  }
+
+  // 更新時只送各工作負責的欄位：pinned / blocked 由人在 Admin UI 維護，不會被蓋掉
+
+  async updateDiscovery(id: string, fields: DiscoveryFields): Promise<void> {
+    await this.ensureAuth();
+    await this.pb.collection('models').update(id, discoveryToRecord(fields));
+  }
+
+  async updateHealth(id: string, fields: HealthFields): Promise<void> {
+    await this.ensureAuth();
+    await this.pb.collection('models').update(id, healthToRecord(fields));
+  }
+
+  async updateProviderDiscovery(
+    providerId: string,
+    result: { lastDiscoveredAt?: string; error: string },
+  ): Promise<void> {
+    await this.ensureAuth();
+    await this.pb.collection('providers').update(providerId, {
+      ...(result.lastDiscoveredAt ? { last_discovered_at: result.lastDiscoveredAt } : {}),
+      last_discovery_error: result.error.slice(0, 2000),
+    });
+  }
+
+  async createRun(kind: JobKind, dryRun: boolean): Promise<string> {
+    await this.ensureAuth();
+    const record = await this.pb.collection('sync_runs').create<{ id: string }>({
+      kind,
+      status: 'running',
+      trigger: 'manual',
+      dry_run: dryRun,
+      started: new Date().toISOString(),
+    });
+    return record.id;
+  }
+
+  async finishRun(report: SyncReport): Promise<void> {
+    await this.ensureAuth();
+    await this.pb.collection('sync_runs').update(report.runId, {
+      status: report.status,
+      finished: report.finishedAt,
+      providers: report.providers,
+      newly_listed: report.newlyListed,
+      delisted: report.delisted,
+      added: report.added,
+      removed: report.removed,
+      rejected: report.rejected,
+      errors: report.errors,
+    });
+  }
+}

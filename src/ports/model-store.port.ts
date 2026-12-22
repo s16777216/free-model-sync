@@ -1,0 +1,26 @@
+import type {
+  DiscoveryFields,
+  HealthFields,
+  JobKind,
+  ProviderConfig,
+  SyncReport,
+  TrackedModel,
+} from '../domain/model.js';
+
+export interface ModelStore {
+  listProviders(): Promise<ProviderConfig[]>;
+  listModels(): Promise<TrackedModel[]>;
+  /** 建立新模型紀錄（discover 用），回傳紀錄 id */
+  createModel(model: TrackedModel): Promise<string>;
+  /** 只更新 discover 負責的欄位 */
+  updateDiscovery(id: string, fields: DiscoveryFields): Promise<void>;
+  /** 只更新 apply 負責的欄位 */
+  updateHealth(id: string, fields: HealthFields): Promise<void>;
+  /** 記錄供應商最近一次取得清單的結果；成功時帶 lastDiscoveredAt，失敗時只帶 error */
+  updateProviderDiscovery(
+    providerId: string,
+    result: { lastDiscoveredAt?: string; error: string },
+  ): Promise<void>;
+  createRun(kind: JobKind, dryRun: boolean): Promise<string>;
+  finishRun(report: SyncReport): Promise<void>;
+}

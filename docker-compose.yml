@@ -1,0 +1,55 @@
+services:
+  pocketbase:
+    build:
+      context: ./pocketbase
+      dockerfile: Dockerfile
+    container_name: free-model-sync-pocketbase
+    restart: unless-stopped
+    ports:
+      - "${PB_PORT:-8090}:8090" # Admin UI 與 /api/sync/* API
+    environment:
+      - INTERNAL_SECRET=${INTERNAL_SECRET:?請先建立 .env 並設定 INTERNAL_SECRET（copy .env.example .env）}
+      - HONO_INTERNAL_URL=http://hono:3000
+      - PB_SUPERUSER_EMAIL=${PB_SUPERUSER_EMAIL:?請在 .env 設定 PB_SUPERUSER_EMAIL}
+      - PB_SUPERUSER_PASSWORD=${PB_SUPERUSER_PASSWORD:?請在 .env 設定 PB_SUPERUSER_PASSWORD}
+    # 用具名 volume 而非 bind mount：Windows CLI 連到 WSL / 遠端 Linux daemon 時，看不懂 C:\ 路徑。
+    # pb_hooks 與 pb_migrations 在建置時已 COPY 進 image，修改後執行 docker compose up -d --build 即可。
+    volumes:
+      - pb_data:/pb/pb_data
+    networks:
+      - internal_net
+
+  hono:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: free-model-sync-hono
+    restart: unless-stopped
+    # 不對外映射 ports，僅透過內部網路供 PocketBase 呼叫
+    expose:
+      - "3000"
+    environment:
+      - HONO_PORT=3000
+      - INTERNAL_SECRET=${INTERNAL_SECRET:?請先建立 .env 並設定 INTERNAL_SECRET（copy .env.example .env）}
+      - PB_URL=http://pocketbase:8090
+      - PB_SUPERUSER_EMAIL=${PB_SUPERUSER_EMAIL:?請在 .env 設定 PB_SUPERUSER_EMAIL}
+      - PB_SUPERUSER_PASSWORD=${PB_SUPERUSER_PASSWORD:?請在 .env 設定 PB_SUPERUSER_PASSWORD}
+      - LITELLM_URL=${LITELLM_URL:?請在 .env 設定 LITELLM_URL}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?請在 .env 設定 LITELLM_MASTER_KEY}
+      - SYNC_MODEL_PREFIX=${SYNC_MODEL_PREFIX:-}
+      - SYNC_GROUP_NAME=${SYNC_GROUP_NAME:-}
+      - HEALTHCHECK_INTERVAL_HOURS=${HEALTHCHECK_INTERVAL_HOURS:-24}
+      - HEALTHCHECK_FAIL_THRESHOLD=${HEALTHCHECK_FAIL_THRESHOLD:-2}
+      - DISCOVERY_MAX_AGE_HOURS=${DISCOVERY_MAX_AGE_HOURS:-24}
+    # 讓容器能用 host.docker.internal 連到宿主機上的 LiteLLM（Linux 需要這行）
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - internal_net
+
+volumes:
+  pb_data:
+
+networks:
+  internal_net:
+    driver: bridge
