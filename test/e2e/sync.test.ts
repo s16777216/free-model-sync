@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MANAGED_BY } from '../../src/clients/litellm-admin.client.js';
 import { startStack, type TestStack } from '../support/stack.js';
 
+const byName = <T extends { [key: string]: any }>(list: T[], name: string): T => list.find((p) => p.name === name)!;
+
 const pbBin = process.env.PB_BIN;
 
 describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM', () => {
@@ -45,8 +47,10 @@ describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM'
     const providers = await stack.superuserPb
       .collection('providers')
       .getFullList({ sort: 'name' });
-    expect(providers.map((p) => p.name)).toEqual(['groq', 'openrouter']);
-    expect(providers[0]).toMatchObject({
+    expect(providers.filter((p) => p.enabled).map((p) => p.name)).toEqual(['groq', 'openrouter']);
+    // 新增的供應商預設停用
+    expect(providers.filter((p) => !p.enabled).map((p) => p.name)).toEqual(['cloudflare', 'gemini', 'mistral', 'nvidia', 'opencode']);
+    expect(providers.find((p) => p.name === 'groq')).toMatchObject({
       enabled: true,
       mode: 'auto',
       exclude_pattern: 'whisper|tts|guard|orpheus',
@@ -112,10 +116,10 @@ describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM'
     ]);
 
     const providers = await stack.superuserPb.collection('providers').getFullList({ sort: 'name' });
-    expect(providers[0].last_discovered_at).toBeTruthy();
-    expect(providers[0].last_discovery_error).toBe('');
+    expect(byName(providers, 'groq').last_discovered_at).toBeTruthy();
+    expect(byName(providers, 'groq').last_discovery_error).toBe('');
     // OpenRouter 假伺服器回 503
-    expect(providers[1].last_discovery_error).toContain('HTTP 503');
+    expect(byName(providers, 'openrouter').last_discovery_error).toContain('HTTP 503');
 
     const run = await latestRun('discover');
     expect(run).toMatchObject({ status: 'partial', dry_run: false });

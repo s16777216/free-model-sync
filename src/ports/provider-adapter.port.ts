@@ -11,4 +11,9 @@ export interface ProviderAdapter {
   listFreeModels(): Promise<DiscoveredModel[]>;
   /** LiteLLM litellm_params.model，例如 groq/openai/gpt-oss-120b */
   toLitellmModel(modelId: string): string;
+  /**
+   * 額外寫進 litellm_params 的參數（例如 api_base）。
+   * LiteLLM 對 openai/ 這類通用 provider 不會套用具名憑證裡的 api_base，需要在 deployment 上明確指定。
+   */
+  litellmParams?(modelId: string): Record<string, string>;
 }

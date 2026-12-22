@@ -153,6 +153,8 @@ export async function startStack(pbBin: string): Promise<TestStack> {
     process.env.LITELLM_URL = `${up.url}/litellm`;
     process.env.LITELLM_MASTER_KEY = 'sk-fake-master';
     process.env.MODEL_COST_MAP_URL = `${up.url}/costmap.json`;
+    // 測試會在兩次同步之間改假清單，不能快取
+    process.env.COST_MAP_CACHE_SECONDS = '0';
     process.env.OPENROUTER_BASE_URL = `${up.url}/openrouter`;
 
     const services = createServices();

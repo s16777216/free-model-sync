@@ -260,6 +260,7 @@ export class ApplyService {
       modelName,
       litellmModel,
       credentialName: provider.credentialName,
+      ...(adapter.litellmParams ? { extraParams: adapter.litellmParams(model.modelId) } : {}),
     }));
   }
 }

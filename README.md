@@ -24,7 +24,7 @@ flowchart LR
         APPLY["ApplyService<br/>試探加入 → 健康檢查 → 比對增刪"]
     end
 
-    LIST["OpenRouter /models（公開）<br/>LiteLLM 公開模型清單（Groq）"]
+    LIST["公開模型清單<br/>OpenRouter、OpenCode Zen、NVIDIA NIM、models.dev<br/>LiteLLM 模型清單（Groq、Gemini、Mistral、Cloudflare）"]
     LLM["LiteLLM Proxy<br/>/model/* /credentials /health"]
 
     ADMIN -->|"Admin UI：調整設定、釘選/封鎖"| DB
@@ -70,7 +70,7 @@ PocketBase 是「應該有哪些模型」的唯一依據：discover 負責寫入
 | 不再是候選（`listed = false` 或被封鎖） | **立即**移除，避免被收費 |
 | 已上線模型健康檢查失敗 | 下次 apply 立即複查，連續失敗達 `HEALTHCHECK_FAIL_THRESHOLD` 次才移除 |
 | 健康檢查沒通過的模型（unhealthy） | 等 `HEALTHCHECK_INTERVAL_HOURS` 後才重試，避免反覆加入又撤回 |
-| 健康檢查被限流（429） | 狀態不變，下次再試 |
+| 健康檢查遇到暫時性錯誤（限流 429、過載 503、逾時） | 狀態不變，下次再試 |
 | LiteLLM 連不上 | 整次中止，不改動任何狀態 |
 | 停用供應商 | 移除它所有的模型 |
 
@@ -103,8 +103,21 @@ PocketBase 是「應該有哪些模型」的唯一依據：discover 負責寫入
 
 **判斷免費的方式**
 
-- **OpenRouter**：公開的 `/models` 回傳的 `pricing.prompt` 和 `pricing.completion` 都剛好是 `0`。
-- **Groq**：Groq 的 `/models` 需要金鑰，所以改讀 LiteLLM 公開維護的 [`model_prices_and_context_window.json`](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json)，取出 `litellm_provider: groq` 且未過棄用日期的模型，再交給模型類型白名單過濾。Groq 免費方案可以使用所有模型（有速率限制）。這份清單比 Groq 官方慢一點才更新，已下架的模型會被健康檢查擋掉。
+| 供應商（`providers.name`） | 清單來源（都不需要金鑰） | 怎麼算免費 | LiteLLM model | 預設 |
+| :--- | :--- | :--- | :--- | :--- |
+| `openrouter` | OpenRouter `/models` | `pricing.prompt` 與 `pricing.completion` 都剛好是 `0` | `openrouter/<id>` | 啟用 |
+| `groq` | LiteLLM 模型清單 | 免費方案可用所有模型 | `groq/<id>` | 啟用 |
+| `opencode` | OpenCode Zen `/models` | 文字輸入與輸出價格都是 `0`，且支援 chat completions | `openai/<id>`，deployment 帶 `api_base` | 停用 |
+| `nvidia` | NVIDIA NIM `/models`，類型與 context 由 models.dev 補 | 開發者方案可用所有模型 | `nvidia_nim/<id>` | 停用 |
+| `gemini` | LiteLLM 模型清單 | 免費方案可用的模型（不在免費方案內的會被健康檢查擋掉） | `gemini/<id>` | 停用 |
+| `mistral` | LiteLLM 模型清單 | 免費（Experiment）方案可用所有模型 | `mistral/<id>` | 停用 |
+| `cloudflare` | LiteLLM 模型清單（只取 `@cf/` 路徑） | 每日免費額度內可用所有模型 | `cloudflare/<id>`（帳號網址放在憑證的 `api_base`） | 停用 |
+
+- **LiteLLM 模型清單**是 LiteLLM 公開維護的 [`model_prices_and_context_window.json`](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json)。這幾家的 `/models` 都需要金鑰，所以改讀這份清單，取出該供應商、有前綴且未過棄用日期的模型。它比官方慢一點才更新，已下架的模型會被健康檢查擋掉。多家共用同一份，預設快取 5 分鐘（`COST_MAP_CACHE_SECONDS`）。
+- **OpenCode Zen** 的免費模型主要給 OpenCode 自己的工具使用；透過 API 呼叫很快會回「Free usage limit reached… subscribe to OpenCode Go」，被當成限流而每次 apply 都重試。實測無法穩定使用，建議保持停用。
+- **NVIDIA** 的清單只有 id；models.dev 查不到的模型當成 `text->text`，embedding、安全防護這類非聊天模型靠預設的 `exclude_pattern` 排除。
+- **新增的 5 家預設停用**，也各有預設的 `exclude_pattern`，排除別名重複與特殊用途的模型（例如 Mistral 帶日期的版本、Gemini 的 TTS 與研究代理）。啟用前先在 LiteLLM 建好具名憑證，並確認 `litellm_credential` 名稱一致。
+- **暫時性錯誤**：限流（429）、配額、服務過載（503、high demand）與逾時都算暫時性錯誤，狀態維持不變、下次 apply 再試。免費方案沒有配額的模型（例如部分 Gemini Pro）通常回 429，會每次 apply 都再試一次；確定用不了的話，在 Admin UI 設成 `blocked`。
 
 ## PocketBase collections
 
@@ -137,7 +150,9 @@ PocketBase 是「應該有哪些模型」的唯一依據：discover 負責寫入
 ### 1. LiteLLM 端設定
 
 - 開啟資料庫模式（`store_model_in_db: true`，或環境變數 `STORE_MODEL_IN_DB=True`），同步服務才能透過 API 增刪模型。
-- 在 LiteLLM UI 的 **Credentials** 頁面建立 OpenRouter 和 Groq 的具名憑證。名稱預設是 `openrouter` 和 `groq`；如果你用了別的名稱，到 PocketBase Admin UI 修改 `providers.litellm_credential`。
+- 在 LiteLLM UI 的 **Credentials** 頁面建立各家的具名憑證。名稱預設和 `providers.name` 相同（`openrouter`、`groq`、`opencode`…）；如果你用了別的名稱，到 PocketBase Admin UI 修改 `providers.litellm_credential`。
+  - Cloudflare 的憑證要帶 `api_base: https://api.cloudflare.com/client/v4/accounts/<帳號 ID>/ai/run/`。
+  - OpenCode Zen 的憑證只需要金鑰：LiteLLM 不會把憑證裡的 `api_base` 套用到 `openai/` 模型（請求會送到 OpenAI 官方），所以同步服務直接在 deployment 上寫 `api_base`（預設 `https://opencode.ai/inference/openai/v1`，可用 `OPENCODE_API_BASE` 修改）。
 
 ### 2. 設定環境變數並啟動
 
@@ -208,7 +223,13 @@ curl http://localhost:8091/api/sync/status -H "Authorization: <token>"
 | `HEALTHCHECK_INTERVAL_HOURS` | `24` | 已上線、unhealthy 的模型多久重新檢查一次 |
 | `HEALTHCHECK_FAIL_THRESHOLD` | `2` | 已上線模型連續失敗幾次才移除 |
 | `DISCOVERY_MAX_AGE_HOURS` | `24` | apply 時，清單超過幾小時沒更新就凍結該供應商 |
-| `MODEL_COST_MAP_URL` | LiteLLM GitHub 上的 json | Groq 模型清單來源，可改成鏡像 |
+| `MODEL_COST_MAP_URL` | LiteLLM GitHub 上的 json | LiteLLM 模型清單來源（Groq、Gemini、Mistral、Cloudflare），可改成鏡像 |
+| `COST_MAP_CACHE_SECONDS` | `300` | LiteLLM 模型清單的快取秒數 |
+| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenRouter 清單來源 |
+| `OPENCODE_ZEN_BASE_URL` | `https://opencode.ai/zen/v1` | OpenCode Zen 清單來源 |
+| `OPENCODE_API_BASE` | `https://opencode.ai/inference/openai/v1` | OpenCode Zen 模型的 `api_base`（寫在 deployment 上） |
+| `NVIDIA_NIM_BASE_URL` | `https://integrate.api.nvidia.com/v1` | NVIDIA NIM 清單來源 |
+| `MODELS_DEV_URL` | `https://models.dev/api.json` | NVIDIA 模型類型的補充資料 |
 
 > **注意 OpenRouter 的免費額度**：免費模型每天約 50 次請求（儲值滿 10 美元後提高到 1,000 次），LiteLLM 做的健康檢查也算在內。discover 不吃額度，可以常跑；apply 不要太頻繁。
 
@@ -246,9 +267,9 @@ free-model-sync/
 ├── src/
 │   ├── app.ts                        # /discover、/apply、/run、/status
 │   ├── container.ts                  # 手動 DI 與環境變數
-│   ├── domain/model.ts               # 領域物件
+│   ├── domain/                       # 領域物件、模型類型、短名稱規則
 │   ├── ports/                        # ProviderAdapter / LitellmAdmin / ModelStore
-│   ├── clients/                      # OpenRouter、Groq adapter 與 LiteLLM 管理 API client
+│   ├── clients/                      # 各供應商 adapter 與 LiteLLM 管理 API client
 │   ├── repos/pb-model-store.repo.ts  # PocketBase 實作
 │   └── services/
 │       ├── discovery.service.ts      # 取得模型清單

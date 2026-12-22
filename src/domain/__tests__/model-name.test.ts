@@ -9,6 +9,9 @@ describe('shortModelName', () => {
     ['openai/gpt-oss-120b', 'gpt-oss-120b'],
     ['qwen/qwen3.8-27b', 'qwen3.8-27b'],
     ['openrouter/free', 'free'],
+    ['nemotron-3.5-lightning-free', 'nemotron-3.5-lightning'],
+    ['@cf/meta/llama-3.1-8b-instruct', 'llama-3.1-8b-instruct'],
+    ['gemini-3.5-flash', 'gemini-3.5-flash'],
     ['llama-3.3-70b', 'llama-3.3-70b'],
     ['vendor/model:thinking', 'model:thinking'],
   ])('%s → %s', (id, expected) => {

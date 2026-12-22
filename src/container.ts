@@ -1,6 +1,8 @@
 import PocketBase from 'pocketbase';
-import { GroqAdapter } from './clients/groq.adapter.js';
+import { COST_MAP_PROVIDERS, CostMapAdapter, CostMapSource } from './clients/cost-map.adapter.js';
 import { LitellmAdminClient } from './clients/litellm-admin.client.js';
+import { NvidiaNimAdapter } from './clients/nvidia.adapter.js';
+import { OpenCodeAdapter } from './clients/opencode.adapter.js';
 import { OpenRouterAdapter } from './clients/openrouter.adapter.js';
 import type { Logger } from './ports/logger.port.js';
 import type { ProviderAdapter } from './ports/provider-adapter.port.js';
@@ -39,9 +41,17 @@ function numberEnv(name: string, fallback: number): number {
 
 /** 列出免費模型都不需要供應商金鑰；金鑰存在 LiteLLM 的具名憑證裡 */
 function createAdapters(): ProviderAdapter[] {
+  const env = (name: string) => process.env[name] || undefined;
+  const costMap = new CostMapSource(
+    env('MODEL_COST_MAP_URL'),
+    {},
+    numberEnv('COST_MAP_CACHE_SECONDS', 300) * 1000,
+  );
   return [
-    new OpenRouterAdapter(process.env.OPENROUTER_BASE_URL || undefined),
-    new GroqAdapter(process.env.MODEL_COST_MAP_URL || undefined),
+    new OpenRouterAdapter(env('OPENROUTER_BASE_URL')),
+    new OpenCodeAdapter(env('OPENCODE_ZEN_BASE_URL'), {}, env('OPENCODE_API_BASE')),
+    new NvidiaNimAdapter(env('NVIDIA_NIM_BASE_URL'), env('MODELS_DEV_URL')),
+    ...COST_MAP_PROVIDERS.map((p) => new CostMapAdapter(p, costMap)),
   ];
 }
 

@@ -36,7 +36,12 @@ const healthResponseSchema = z
   })
   .passthrough();
 
-const RATE_LIMIT_PATTERN = /\b429\b|rate.?limit|too many requests|quota/i;
+/**
+ * 暫時性的錯誤：限流、配額、服務過載、逾時。模型狀態不變，下次 apply 再試。
+ * 其他錯誤（找不到模型、沒有權限、方案不支援…）才算失敗。
+ */
+const RATE_LIMIT_PATTERN =
+  /\b429\b|rate.?limit|too many requests|quota|\b503\b|overloaded|high demand|temporarily unavailable|try again later|timeout|timed out/i;
 
 export class LitellmAdminClient implements LitellmAdmin {
   constructor(
@@ -104,6 +109,7 @@ export class LitellmAdminClient implements LitellmAdmin {
     await this.request('POST', '/model/new', {
       model_name: spec.modelName,
       litellm_params: {
+        ...spec.extraParams,
         model: spec.litellmModel,
         litellm_credential_name: spec.credentialName,
         input_cost_per_token: 0,

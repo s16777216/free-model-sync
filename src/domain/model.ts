@@ -74,6 +74,8 @@ export interface DeploymentSpec {
   modelName: string;
   litellmModel: string;
   credentialName: string;
+  /** 額外的 litellm_params（例如 api_base） */
+  extraParams?: Record<string, string>;
 }
 
 /** LiteLLM 中由本服務管理的 deployment */
