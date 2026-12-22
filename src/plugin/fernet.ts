@@ -7,7 +7,7 @@ const MAX_CLOCK_SKEW_SECONDS = 60;
 export function parseFernetKey(key: string): Buffer {
   const raw = Buffer.from(key.trim(), 'base64url');
   if (raw.length !== 32) {
-    throw new Error('PLUGIN_AUTH_KEY must be 32 bytes encoded as base64url (43–44 characters); compute it from LITELLM_SALT_KEY as described in README');
+    throw new Error('PLUGIN_AUTH_KEY must be 32 bytes encoded as base64url (43–44 characters); compute it from LITELLM_SALT_KEY as described in docs/litellm-plugin.md');
   }
   return raw;
 }
