@@ -59,6 +59,10 @@ describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM'
       last_discovered_at: '',
     });
 
+    expect(providers.find((p) => p.name === 'openrouter')).toMatchObject({
+      exclude_pattern: '^openrouter/free$',
+    });
+
     const res = await fetch(`${stack.pbUrl}/api/crons`, {
       headers: { Authorization: stack.superuserPb.authStore.token },
     });

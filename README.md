@@ -115,6 +115,7 @@ PocketBase 是「應該有哪些模型」的唯一依據：discover 負責寫入
 
 - **LiteLLM 模型清單**是 LiteLLM 公開維護的 [`model_prices_and_context_window.json`](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json)。這幾家的 `/models` 都需要金鑰，所以改讀這份清單，取出該供應商、有前綴且未過棄用日期的模型。它比官方慢一點才更新，已下架的模型會被健康檢查擋掉。多家共用同一份，預設快取 5 分鐘（`COST_MAP_CACHE_SECONDS`）。
 - **OpenCode Zen** 的免費模型主要給 OpenCode 自己的工具使用；透過 API 呼叫很快會回「Free usage limit reached… subscribe to OpenCode Go」，被當成限流而每次 apply 都重試。實測無法穩定使用，建議保持停用。
+- **OpenRouter** 預設的 `exclude_pattern` 是 `^openrouter/free$`：`openrouter/free` 會把每次請求隨機轉給某個免費模型，能力不固定，預設不加入。想加入的話，把它從 `exclude_pattern` 拿掉。
 - **NVIDIA** 的清單只有 id；models.dev 查不到的模型當成 `text->text`，embedding、安全防護這類非聊天模型靠預設的 `exclude_pattern` 排除。
 - **新增的 5 家預設停用**，也各有預設的 `exclude_pattern`，排除別名重複與特殊用途的模型（例如 Mistral 帶日期的版本、Gemini 的 TTS 與研究代理）。啟用前先在 LiteLLM 建好具名憑證，並確認 `litellm_credential` 名稱一致。
 - **暫時性錯誤**：限流（429）、配額、服務過載（503、high demand）與逾時都算暫時性錯誤，狀態維持不變、下次 apply 再試。免費方案沒有配額的模型（例如部分 Gemini Pro）通常回 429，會每次 apply 都再試一次；確定用不了的話，在 Admin UI 設成 `blocked`。
