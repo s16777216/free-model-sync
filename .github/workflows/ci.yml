@@ -20,9 +20,18 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  docker:
+    name: Build Docker images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Build only (nothing is pushed), so Dockerfile and base image changes are checked on every PR
+      - run: docker build --tag free-model-sync-hono:ci .
+      - run: docker build --tag free-model-sync-pocketbase:ci pocketbase
