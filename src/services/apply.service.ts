@@ -170,6 +170,7 @@ export class ApplyService {
     const now = this.clock();
     const desired: DeploymentSpec[] = [];
     let active = 0;
+    const replaced = await this.dropStaleCredentials(ctx, provider);
 
     for (const original of models) {
       let model = original;
@@ -184,7 +185,8 @@ export class ApplyService {
         if (model.status !== 'removed') model = { ...model, status: 'removed' };
       } else if (!provider.healthcheck) {
         model = { ...model, status: 'active', failCount: 0, lastError: '' };
-      } else if (needsHealthCheck(model, this.options.health, now)) {
+      } else if (replaced.has(specs[0].key) || needsHealthCheck(model, this.options.health, now)) {
+        // 換了憑證的模型一定重新檢查，確認新的憑證能用
         if (ctx.dryRun) assumeHealthy = true;
         else model = await this.probe(ctx, model, specs[0], now);
       }
@@ -203,6 +205,30 @@ export class ApplyService {
 
     ctx.report.providers[provider.name] = { ...ctx.report.providers[provider.name], active };
     return desired;
+  }
+
+  /**
+   * 供應商改用另一個具名憑證後，LiteLLM 上既有的 deployment 仍引用舊憑證（比對鍵不含憑證）。
+   * 先把它們移除，之後照一般流程用新憑證重新加入並健康檢查；回傳被移除的比對鍵。
+   * 試跑只從這次的比對狀態中拿掉，不呼叫 LiteLLM，報告一樣列出「移除」與「新增」。
+   */
+  private async dropStaleCredentials(ctx: RunContext, provider: ProviderConfig): Promise<Set<string>> {
+    const stale = ctx.current.filter(
+      (d) => d.provider === provider.name && d.credentialName && d.credentialName !== provider.credentialName,
+    );
+    const dropped = new Set<string>();
+    for (const dep of stale) {
+      try {
+        if (!ctx.dryRun) await this.litellm.remove(dep.id);
+      } catch (err) {
+        ctx.report.errors.push(`移除舊憑證的 ${dep.key} 失敗: ${errorMessage(err)}`);
+        continue;
+      }
+      ctx.current = ctx.current.filter((d) => d !== dep);
+      ctx.report.removed.push(dep.key);
+      dropped.add(dep.key);
+    }
+    return dropped;
   }
 
   /**
@@ -226,6 +252,7 @@ export class ApplyService {
           provider: spec.provider,
           modelName: spec.modelName,
           litellmModel: spec.litellmModel,
+          credentialName: spec.credentialName,
         };
         ctx.current.push(dep);
         ctx.probeAdded.add(spec.key);

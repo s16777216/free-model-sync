@@ -30,7 +30,7 @@ PocketBase can't reach hono. Usually hono failed to start and keeps restarting; 
 
 ### A provider is frozen with "LiteLLM 找不到具名憑證" (LiteLLM can't find the named credential)
 
-The name in PocketBase's `providers.litellm_credential` must match the name on the LiteLLM Credentials page **exactly** (case and spaces included).
+The name in PocketBase's `providers.litellm_credential` must match the name on the LiteLLM Credentials page **exactly** (case and spaces included). The plugin page flags this with a banner; click **Choose credential** to pick one of the credentials LiteLLM has.
 
 ### The report says "尚未取得模型清單" (no model list yet) or "模型清單已超過 N 小時沒有更新" (the list hasn't been updated for N hours)
 

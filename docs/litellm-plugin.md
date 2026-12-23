@@ -8,6 +8,9 @@ The page is styled to match the LiteLLM Admin UI (light and dark) and shows:
 
 - Four summary cards: active models, providers (with fetch errors), unhealthy models and the last sync. Each card opens the matching tab or job.
 - **Providers**: enabled state, named credential, model counts by status, and when the list was last fetched. A failed fetch shows the error.
+  - The credential column shows whether LiteLLM has that named credential. A banner appears when an enabled provider's credential is missing, because apply skips that provider.
+  - The pencil button picks a different credential from the ones LiteLLM already has. Only the **name** is written to PocketBase (`providers.litellm_credential`). API keys never pass through this service; create or rotate them on LiteLLM's **Credentials** page.
+  - The change takes effect on the next sync: models already in LiteLLM are removed and re-added with the new credential, then health-checked again.
 - **Models**: search by name, model id or error; filter by provider and status; sort by context length. Click an error to read or copy it in full.
 - **Jobs**: the 10 most recent jobs (from `sync_runs`). The two steps of a full sync are labelled "step 1 of 2" and "step 2 of 2". Click a row to see what was added, removed or rolled back.
 - Actions:
@@ -64,11 +67,12 @@ If something goes wrong, see [Troubleshooting](troubleshooting.md#litellm-plugin
 | `POST /api/plugin-auth` `{"session_claim": "..."}` | Session claim | Exchange the claim for a session token |
 | `GET /api/overview` | Session token | Providers, models and the 10 most recent jobs |
 | `POST /api/sync/discover`, `/api/sync/apply`, `/api/sync/run` | Session token | Trigger a job; same parameters as the [API](api.md) |
+| `PUT /api/providers/:name/credential` `{"credentialName": "..."}` | Session token | Use another existing LiteLLM named credential for this provider (name only) |
 | `GET /health` | None | Liveness check |
 
 The session token signing key is generated randomly at startup, so old tokens stop working after hono restarts. The page then asks you to reload the LiteLLM page to sign in again.
 
-Errors carry a `code` the page uses to show the right message: `claim_invalid` and `session_invalid` (401), `role_forbidden` (403, with `role` and `allowed`) and `job_running` (409, with the running job).
+Errors carry a `code` the page uses to show the right message: `claim_invalid` and `session_invalid` (401), `role_forbidden` (403, with `role` and `allowed`) and `job_running` (409, with the running job). Changing a credential can return `provider_not_found` (404), `credential_not_found` (422) or `litellm_unavailable` (502).
 
 ## Related settings
 

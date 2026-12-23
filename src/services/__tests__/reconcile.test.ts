@@ -26,6 +26,7 @@ const dep = (id: string, key: string, provider = 'groq'): ManagedDeployment => (
   provider,
   modelName: key,
   litellmModel: key,
+  credentialName: provider,
 });
 
 const model = (overrides: Partial<TrackedModel> = {}): TrackedModel => ({

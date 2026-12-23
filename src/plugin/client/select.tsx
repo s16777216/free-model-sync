@@ -1,6 +1,6 @@
 // 自訂下拉選單：外觀與行為對齊 LiteLLM（shadcn/Radix Select），取代打開後由作業系統繪製的原生 <select>。
 // 鍵盤：在按鈕上 ↓ ↑ Enter 空白鍵打開；清單內 ↓ ↑ Home End 移動、Enter 空白鍵選擇、Esc 關閉、
-// 輸入字母跳到下一個以該字開頭的選項；Tab 關閉並讓焦點照常移動。
+// 輸入字母跳到下一個以該字開頭的選項；Esc、Tab 關閉並把焦點還給按鈕。
 import { useRef, useState } from 'hono/jsx/dom';
 import { Check, ChevronDown } from 'lucide';
 import { Icon, useDismiss, usePosition, type AnchorRef } from './ui.js';
@@ -20,11 +20,13 @@ export function Select<T extends string>(p: {
   onChange: (value: T) => void;
   ariaLabel: string;
   class?: string;
+  /** 沒有選項符合 value 時顯示的提示；不給就顯示第一個選項 */
+  placeholder?: string;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [id] = useState(() => `select-${++seq}`);
-  const current = p.options.find((o) => o.value === p.value) ?? p.options[0];
+  const current = p.options.find((o) => o.value === p.value) ?? (p.placeholder === undefined ? p.options[0] : undefined);
 
   const onTriggerKey = (e: KeyboardEvent) => {
     if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
@@ -49,7 +51,7 @@ export function Select<T extends string>(p: {
       >
         <span class="select-value">
           {current?.dot ? <span class={`dot dot-${current.dot}`} aria-hidden="true" /> : null}
-          <span class="truncate">{current?.label}</span>
+          <span class={current ? 'truncate' : 'truncate muted'}>{current?.label ?? p.placeholder}</span>
         </span>
         <Icon node={ChevronDown} class="select-chevron" />
       </button>
@@ -113,8 +115,13 @@ function SelectList<T extends string>(p: {
         e.preventDefault();
         if (i >= 0) p.onPick(p.options[i].value);
         return;
+      case 'Escape':
       case 'Tab':
+        // 自己處理並停止冒泡：外層的對話框也在監聽 Esc，不能被一起關掉
+        e.preventDefault();
+        e.stopPropagation();
         p.onClose();
+        p.anchor()?.focus();
         return;
     }
     // 輸入字母：從目前位置往後找第一個以該字開頭的選項

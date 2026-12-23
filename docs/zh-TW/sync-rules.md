@@ -20,6 +20,7 @@
 | 已上線模型健康檢查失敗 | 下次 apply 立即複查，連續失敗達 `HEALTHCHECK_FAIL_THRESHOLD` 次才移除 |
 | 健康檢查沒通過的模型（unhealthy） | 等 `HEALTHCHECK_INTERVAL_HOURS` 後才重試，避免反覆加入又撤回 |
 | 健康檢查遇到暫時性錯誤 | 狀態不變，下次 apply 再試（見下方） |
+| 供應商改用另一個具名憑證 | 還引用舊憑證的 deployment 會先移除，再用新憑證重新加入並立即健康檢查（不受 `HEALTHCHECK_INTERVAL_HOURS` 限制）。報告的「移除」和「新增」都會列出它們 |
 | LiteLLM 連不上 | 整次中止，不改動任何狀態 |
 | 停用供應商 | 移除它所有的模型 |
 

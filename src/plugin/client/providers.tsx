@@ -1,5 +1,5 @@
 import { useRef } from 'hono/jsx/dom';
-import { ChevronRight, CircleAlert, Copy } from 'lucide';
+import { ChevronRight, CircleAlert, Copy, Pencil } from 'lucide';
 import type { ProviderOverview, Stats } from './derive.js';
 import { fmtAgo, fmtFull, t } from './i18n.js';
 import { Button, Icon, StatusBadge, copyText, useDismiss, usePosition, type AnchorRef } from './ui.js';
@@ -28,6 +28,8 @@ export function ProvidersTab(p: {
   errorFor: string | null;
   setErrorFor: (name: string | null) => void;
   onOpen: (provider: string) => void;
+  /** 開啟「選擇具名憑證」對話框 */
+  onCredential: (provider: string) => void;
 }) {
   const anchors = useRef<Record<string, HTMLElement | null>>({});
   const open = p.errorFor ? p.providers.find((x) => x.name === p.errorFor) : undefined;
@@ -91,7 +93,32 @@ export function ProvidersTab(p: {
                     <td>
                       <StatusBadge status={pr.enabled ? 'enabled' : 'disabled'} label={pr.enabled ? t.enabled : t.disabled} />
                     </td>
-                    <td>{pr.credentialName}</td>
+                    <td>
+                      <span class="cell-inline">
+                        <span>{pr.credentialName || '—'}</span>
+                        {pr.credentialFound === false ? (
+                          <span class="cell-inline small text-destructive">
+                            <Icon node={CircleAlert} size="sm" />
+                            {t.credentialMissing}
+                          </span>
+                        ) : pr.credentialFound === null ? (
+                          <span class="small muted">{t.credentialUnknown}</span>
+                        ) : null}
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-xs btn-icon"
+                          aria-label={t.changeCredential(pr.name)}
+                          title={t.changeCredential(pr.name)}
+                          aria-haspopup="dialog"
+                          onClick={(e: MouseEvent) => {
+                            e.stopPropagation();
+                            p.onCredential(pr.name);
+                          }}
+                        >
+                          <Icon node={Pencil} size="sm" />
+                        </button>
+                      </span>
+                    </td>
                     <td class="num">{pr.counts.active}</td>
                     <td class="num">{pr.counts.discovered}</td>
                     <td class="num">{pr.counts.unhealthy}</td>

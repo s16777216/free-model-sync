@@ -183,6 +183,35 @@ const en = {
   firstRunBody: 'Fetch free model lists to get started. Preview and Apply stay disabled until then.',
   fetchLists: 'Fetch lists',
   or: 'or',
+  // 具名憑證
+  credentialMissing: 'Not in LiteLLM',
+  credentialUnknown: "Couldn't check",
+  changeCredential: (provider: string) => `Change credential for ${provider}`,
+  credentialDialogTitle: (provider: string) => `Credential for ${provider}`,
+  credentialDialogBody:
+    "Choose which LiteLLM credential this provider's models use. API keys stay in LiteLLM; manage them on its Credentials page.",
+  credentialSelect: 'LiteLLM credential',
+  credentialCurrentMissing: (name: string) =>
+    `The current credential “${name}” isn't in LiteLLM, so this provider is skipped on sync.`,
+  credentialNone: 'LiteLLM has no credentials yet. Create one on its Credentials page first.',
+  credentialUnavailable: (error: string) => `Couldn't read credentials from LiteLLM: ${error}`,
+  credentialApplyNote:
+    'Takes effect on the next sync: models already in LiteLLM are re-added with the new credential and health-checked again.',
+  save: 'Save',
+  saving: 'Saving…',
+  credentialSaved: (provider: string, name: string) => `${provider} now uses “${name}”`,
+  credentialSavedHint: 'Run a sync to switch the models already in LiteLLM.',
+  credentialSaveFailed: (detail: string) => `Couldn't change the credential: ${detail}`,
+  credentialMissingBanner: (names: string[]) =>
+    names.length === 1
+      ? `${names[0]}'s credential isn't in LiteLLM.`
+      : `${names.length} providers use credentials that aren't in LiteLLM: ${names.join(', ')}.`,
+  credentialMissingBannerRest: (n: number): string =>
+    n === 1
+      ? "It's skipped on sync until you choose an existing credential."
+      : "They're skipped on sync until you choose existing credentials.",
+  chooseCredential: 'Choose credential',
+  viewProviders: 'View providers',
 };
 
 export type Messages = typeof en;
@@ -346,6 +375,29 @@ const zhTW: Messages = {
   firstRunBody: '先取得免費模型清單。在那之前，預覽與套用都無法使用。',
   fetchLists: '取得清單',
   or: '或',
+  credentialMissing: 'LiteLLM 沒有此憑證',
+  credentialUnknown: '無法確認',
+  changeCredential: (provider) => `更換 ${provider} 的具名憑證`,
+  credentialDialogTitle: (provider) => `${provider} 的具名憑證`,
+  credentialDialogBody: '選擇這家供應商的模型要用 LiteLLM 的哪個具名憑證。API 金鑰留在 LiteLLM，請在它的 Credentials 頁面管理。',
+  credentialSelect: 'LiteLLM 具名憑證',
+  credentialCurrentMissing: (name) => `目前的憑證「${name}」不在 LiteLLM 裡，同步時會跳過這家供應商。`,
+  credentialNone: 'LiteLLM 還沒有任何具名憑證，請先到它的 Credentials 頁面建立。',
+  credentialUnavailable: (error) => `無法從 LiteLLM 讀取憑證：${error}`,
+  credentialApplyNote: '下次同步時生效：LiteLLM 上既有的模型會改用新憑證重新加入，並重新做健康檢查。',
+  save: '儲存',
+  saving: '儲存中…',
+  credentialSaved: (provider, name) => `${provider} 已改用「${name}」`,
+  credentialSavedHint: '執行同步後，LiteLLM 上既有的模型才會換成新憑證。',
+  credentialSaveFailed: (detail) => `無法更換憑證：${detail}`,
+  credentialMissingBanner: (names) =>
+    names.length === 1
+      ? `${names[0]} 的具名憑證不在 LiteLLM 裡。`
+      : `${names.length} 家供應商的具名憑證不在 LiteLLM 裡：${names.join('、')}。`,
+  credentialMissingBannerRest: (n) =>
+    n === 1 ? '選擇一個存在的憑證之前，同步時會跳過它。' : '選擇存在的憑證之前，同步時會跳過它們。',
+  chooseCredential: '選擇憑證',
+  viewProviders: '查看供應商',
 };
 
 const DICTS: Record<Lang, Messages> = { en, 'zh-TW': zhTW };

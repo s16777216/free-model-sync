@@ -3,6 +3,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { applyRequestSchema } from '../dto/sync.dto.js';
 import type { Logger } from '../ports/logger.port.js';
+import type { CredentialsService } from '../services/credentials.service.js';
 import type { StatusService } from '../services/status.service.js';
 import type { JobRequest, SyncJobs } from '../services/sync-jobs.js';
 import { renderIndexHtml } from './assets.js';
@@ -27,6 +28,8 @@ export interface PluginServices {
   logger: Logger;
   jobs: Pick<SyncJobs, 'start' | 'status'>;
   status: Pick<StatusService, 'overview'>;
+  /** 供應商改用哪個 LiteLLM 具名憑證（只寫名稱，不碰金鑰） */
+  credentials: Pick<CredentialsService, 'setProviderCredential'>;
   /** 打包好的前端（app.js、app.css、字型） */
   assets: StaticAssets;
 }
@@ -34,6 +37,8 @@ export interface PluginServices {
 type PluginEnv = { Variables: { user: PluginUser } };
 
 const authRequestSchema = z.object({ session_claim: z.string().min(1).max(4096) });
+const credentialRequestSchema = z.object({ credentialName: z.string().trim().min(1).max(200) });
+const SET_CREDENTIAL_STATUS = { provider_not_found: 404, credential_not_found: 422, litellm_unavailable: 502 } as const;
 
 /**
  * LiteLLM Proxy plugin（https://docs.litellm.ai/docs/proxy/plugins）。
@@ -80,7 +85,16 @@ export function createPluginApp(services: PluginServices, options: PluginOptions
     )
     .post('/sync/run', zValidator('json', applyRequestSchema), (c) =>
       startJob(c, 'run', c.req.valid('json').dryRun),
-    );
+    )
+    .put('/providers/:name/credential', zValidator('json', credentialRequestSchema), async (c) => {
+      const result = await services.credentials.setProviderCredential(
+        c.req.param('name'),
+        c.req.valid('json').credentialName,
+        c.get('user').userId,
+      );
+      if (!result.ok) return c.json(result, SET_CREDENTIAL_STATUS[result.code]);
+      return c.json(result);
+    });
 
   return new Hono<PluginEnv>()
     .use('*', async (c, next) => {

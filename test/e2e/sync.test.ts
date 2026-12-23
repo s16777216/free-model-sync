@@ -318,5 +318,35 @@ describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM'
     expect(first).toMatchObject({ kind: 'discover', request: 'run', step: 1 });
     expect(second).toMatchObject({ kind: 'apply', request: 'run', step: 2, groupId: first.groupId });
     expect(first.groupId).not.toBe(overview.runs[0].groupId);
+
+    // 更換具名憑證：只寫 PocketBase 的名稱，下一次 apply 把既有 deployment 換成新憑證
+    const groqDeployments = () =>
+      stack.upstream.state.litellmModels.filter((m) => m.model_info.sync_provider === 'groq');
+    // 先讓 groq 有一個用舊憑證上線的模型
+    stack.upstream.state.costMap['groq/llama-cred'] = { litellm_provider: 'groq', mode: 'chat' };
+    expect((await app.request('/api/sync/run', { method: 'POST', headers })).status).toBe(202);
+    await stack.services.jobs.waitForIdle();
+    expect(groqDeployments().length).toBeGreaterThan(0);
+    expect(groqDeployments().every((m) => m.litellm_params.litellm_credential_name === 'groq')).toBe(true);
+    expect(byName(after.providers, 'groq')).toMatchObject({ credentialName: 'groq', credentialFound: true });
+    stack.upstream.state.credentials = ['groq', 'groq-new'];
+    const put = (credentialName: string) =>
+      app.request('/api/providers/groq/credential', {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credentialName }),
+      });
+    expect((await put('not-in-litellm')).status).toBe(422);
+    expect((await put('groq-new')).status).toBe(200);
+    const record = await stack.superuserPb.collection('providers').getFirstListItem('name="groq"');
+    expect(record.litellm_credential).toBe('groq-new');
+
+    expect((await app.request('/api/sync/apply', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}' })).status).toBe(202);
+    await stack.services.jobs.waitForIdle();
+    expect(groqDeployments().length).toBeGreaterThan(0);
+    expect(groqDeployments().every((m) => m.litellm_params.litellm_credential_name === 'groq-new')).toBe(true);
+    const swapped = (await (await app.request('/api/overview', { headers })).json()) as any;
+    expect(byName(swapped.providers, 'groq')).toMatchObject({ credentialName: 'groq-new', credentialFound: true });
+    expect(swapped.credentials.names).toEqual(['groq', 'groq-new']);
   });
 });

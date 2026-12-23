@@ -20,6 +20,7 @@
 | A live model fails its health check | Rechecked on the next apply; removed only after `HEALTHCHECK_FAIL_THRESHOLD` consecutive failures |
 | A model that failed its health check (unhealthy) | Retried only after `HEALTHCHECK_INTERVAL_HOURS`, so it doesn't get added and withdrawn over and over |
 | A health check hits a temporary error | Status unchanged; retried on the next apply (see below) |
+| The provider now uses a different named credential | Its deployments that still reference the old credential are removed, re-added with the new one and health-checked right away, even within `HEALTHCHECK_INTERVAL_HOURS`. The report lists them under both removed and added |
 | LiteLLM is unreachable | The whole run aborts without changing any state |
 | A provider is disabled | All of its models are removed |
 

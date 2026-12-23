@@ -1,6 +1,7 @@
 import { shortModelName } from '../domain/model-name.js';
 import type { JobRequest, ModelStatus, SyncRunRecord, TrackedModel } from '../domain/model.js';
 import type { ModelStore } from '../ports/model-store.port.js';
+import type { CredentialsService, CredentialsState } from './credentials.service.js';
 import type { SyncJobs } from './sync-jobs.js';
 
 export interface ProviderOverview {
@@ -8,6 +9,8 @@ export interface ProviderOverview {
   enabled: boolean;
   mode: 'auto' | 'manual';
   credentialName: string;
+  /** LiteLLM 有沒有這個具名憑證；LiteLLM 連不上時為 null */
+  credentialFound: boolean | null;
   lastDiscoveredAt: string | null;
   lastDiscoveryError: string;
   /** 在免費清單上的模型數 */
@@ -39,6 +42,8 @@ export interface Overview {
   generatedAt: string;
   running: JobRequest | null;
   providers: ProviderOverview[];
+  /** LiteLLM 的具名憑證名稱（選擇憑證用） */
+  credentials: CredentialsState;
   models: ModelOverview[];
   runs: SyncRunRecord[];
 }
@@ -55,16 +60,18 @@ export class StatusService {
   constructor(
     private readonly store: ModelStore,
     private readonly jobs: Pick<SyncJobs, 'status'>,
-    private readonly options: { modelPrefix: string } = { modelPrefix: '' },
+    private readonly options: { modelPrefix: string; credentials?: Pick<CredentialsService, 'list'> } = { modelPrefix: '' },
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
   async overview(runLimit = 10): Promise<Overview> {
-    const [providers, models, runs] = await Promise.all([
+    const [providers, models, runs, credentials] = await Promise.all([
       this.store.listProviders(),
       this.store.listModels(),
       this.store.listRecentRuns(runLimit),
+      this.options.credentials?.list() ?? Promise.resolve<CredentialsState>({ available: false, names: [], error: '' }),
     ]);
+    const known = new Set(credentials.names);
 
     return {
       generatedAt: this.clock().toISOString(),
@@ -78,12 +85,14 @@ export class StatusService {
           enabled: p.enabled,
           mode: p.mode,
           credentialName: p.credentialName,
+          credentialFound: credentials.available ? known.has(p.credentialName) : null,
           lastDiscoveredAt: p.lastDiscoveredAt,
           lastDiscoveryError: p.lastDiscoveryError,
           listed: own.filter((m) => m.listed).length,
           counts,
         };
       }),
+      credentials,
       models: models.map((m) => ({
         name: `${this.options.modelPrefix}${shortModelName(m.modelId)}`,
         provider: m.provider,

@@ -47,6 +47,7 @@ function provider(partial: Partial<ProviderOverview>): ProviderOverview {
     enabled: true,
     mode: 'auto',
     credentialName: 'Groq',
+    credentialFound: true,
     lastDiscoveredAt: '2026-12-22T08:00:00.000Z',
     lastDiscoveryError: '',
     listed: 0,
@@ -126,6 +127,7 @@ describe('derive', () => {
       model({ name: 'e', status: 'removed' }),
     ],
     runs: [],
+    credentials: { available: true, names: ['Groq'], error: '' },
   };
 
   it('統計數字與表格同源；停用的供應商不算取得失敗', () => {

@@ -42,5 +42,23 @@ describe('StatusService', () => {
     expect(overview.models[3].name).toBe('free/y');
     // 新的在前，且依 limit 截斷
     expect(overview.runs.map((r) => r.runId)).toEqual(['run2']);
+    // 沒有接 LiteLLM 時不知道憑證在不在
+    expect(overview.credentials).toEqual({ available: false, names: [], error: '' });
+    expect(overview.providers[0].credentialFound).toBeNull();
+  });
+
+  it('標出 LiteLLM 有沒有供應商用的具名憑證；LiteLLM 連不上時為 null', async () => {
+    const store = new MemoryStore([provider(), provider({ id: 'p2', name: 'openrouter', credentialName: 'gone' })]);
+    const jobs = { status: () => ({ running: null, last: {} }) };
+    const withList = (state: { available: boolean; names: string[]; error: string }) =>
+      new StatusService(store, jobs, { modelPrefix: '', credentials: { list: async () => state } }).overview();
+
+    const ok = await withList({ available: true, names: ['groq', 'other'], error: '' });
+    expect(ok.providers.map((p) => [p.name, p.credentialFound])).toEqual([['groq', true], ['openrouter', false]]);
+    expect(ok.credentials.names).toEqual(['groq', 'other']);
+
+    const down = await withList({ available: false, names: [], error: 'ECONNREFUSED' });
+    expect(down.providers.map((p) => p.credentialFound)).toEqual([null, null]);
+    expect(down.credentials.error).toBe('ECONNREFUSED');
   });
 });

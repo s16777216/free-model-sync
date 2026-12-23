@@ -8,6 +8,9 @@
 
 - 四張摘要卡片：上線模型、供應商（含取得失敗數）、健康檢查未通過、最近同步。點卡片會切到對應的分頁或工作。
 - **供應商**：啟用狀態、具名憑證、各狀態的模型數、最近一次取得清單的時間。取得失敗時會顯示錯誤。
+  - 具名憑證欄會標出 LiteLLM 有沒有這個憑證。啟用中的供應商憑證不存在時會出現橫幅，因為 apply 會跳過這家。
+  - 鉛筆按鈕可以從 LiteLLM 現有的憑證中改選一個。只會把**名稱**寫進 PocketBase（`providers.litellm_credential`）；API 金鑰不會經過本服務，建立或更換金鑰請到 LiteLLM 的 **Credentials** 頁面。
+  - 下次同步時生效：LiteLLM 上既有的模型會先移除，再用新憑證重新加入並重新做健康檢查。
 - **模型**：搜尋名稱、模型 id 或錯誤；依供應商、狀態篩選；依 context 長度排序。點錯誤可以看完整內容或複製。
 - **工作紀錄**：最近 10 筆工作（來自 `sync_runs`）。完整同步的兩步會標成「第 1／2 步」「第 2／2 步」。點一列看新增、刪除、撤回了哪些。
 - 動作：
@@ -64,6 +67,7 @@ plugin 和內部 API 分開監聽：內部 API（`:3000`）仍然只給 PocketBa
 | `POST /api/plugin-auth` `{"session_claim": "..."}` | session claim | 換發工作階段 token |
 | `GET /api/overview` | 工作階段 token | 供應商、模型與最近 10 筆工作紀錄 |
 | `POST /api/sync/discover`、`/api/sync/apply`、`/api/sync/run` | 工作階段 token | 觸發工作，參數同 [API](api.md) |
+| `PUT /api/providers/:name/credential` `{"credentialName": "..."}` | 工作階段 token | 讓這家供應商改用另一個 LiteLLM 已有的具名憑證（只改名稱） |
 | `GET /health` | 不需要 | 存活檢查 |
 
 工作階段 token 的簽章金鑰在啟動時隨機產生，hono 重啟後舊 token 會失效，重新整理 LiteLLM 頁面即可。

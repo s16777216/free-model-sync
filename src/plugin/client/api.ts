@@ -6,6 +6,9 @@ export type ErrorCode =
   | 'claim_invalid'
   | 'role_forbidden'
   | 'job_running'
+  | 'provider_not_found'
+  | 'credential_not_found'
+  | 'litellm_unavailable'
   | 'network'
   | 'http';
 
@@ -70,6 +73,14 @@ export function startJob(action: JobAction): Promise<{ ok: true }> {
   if (action.request === 'apply') return request('POST', 'sync/apply', { dryRun: action.dryRun });
   return request('POST', 'sync/run', { dryRun: false });
 }
+
+/** 供應商改用另一個 LiteLLM 具名憑證（只送名稱，不碰金鑰） */
+export const setCredential = (provider: string, credentialName: string) =>
+  request<{ ok: true; provider: string; credentialName: string }>(
+    'PUT',
+    `providers/${encodeURIComponent(provider)}/credential`,
+    { credentialName },
+  );
 
 /** HTTP 狀態碼與原因，給「無法更新」橫幅用 */
 export function describeError(err: unknown): string {

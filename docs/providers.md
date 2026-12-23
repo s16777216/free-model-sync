@@ -38,7 +38,7 @@ These exclude duplicate aliases and special-purpose models. You can change them 
 
 ## LiteLLM named credentials
 
-Create a named credential for each provider on the **Credentials** page of the LiteLLM UI, and put its name in PocketBase's `providers.litellm_credential`.
+Create a named credential for each provider on the **Credentials** page of the LiteLLM UI, and put its name in PocketBase's `providers.litellm_credential` (or pick it with the pencil button on the plugin page).
 
 - **Cloudflare**: the credential needs `api_base: https://api.cloudflare.com/client/v4/accounts/<account ID>/ai/run/`.
 

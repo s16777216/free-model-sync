@@ -189,6 +189,9 @@ tbody tr.row-link:hover, tbody tr.row-link:focus-within { background: color-mix(
   height: 36px; padding: 0 10px 0 12px; border-radius: var(--radius-md); border: 1px solid var(--input);
   background: var(--background); color: var(--foreground); box-shadow: var(--shadow-xs); font-size: 14px; cursor: pointer; white-space: nowrap;
 }
+.select-trigger.select-full { width: 100%; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field-label { font-size: 14px; font-weight: 500; }
 .select-trigger.select-sm { min-width: 72px; height: 32px; font-size: 13px; }
 .select-trigger:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }
 .select-trigger[aria-expanded="true"] { border-color: var(--ring); }
@@ -215,7 +218,7 @@ tbody tr.row-link:hover, tbody tr.row-link:focus-within { background: color-mix(
 /* ── 彈出層 ── */
 .overlay { position: fixed; inset: 0; z-index: 40; background: var(--overlay); backdrop-filter: blur(2px); }
 .dialog {
-  position: fixed; z-index: 50; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  position: fixed; z-index: 50; inset: 0; margin: auto; height: fit-content;
   width: min(512px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
   display: flex; flex-direction: column; gap: 16px; padding: 24px; border-radius: var(--radius-xl);
   background: var(--popover); border: 1px solid var(--border); box-shadow: var(--shadow-md);

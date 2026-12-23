@@ -38,6 +38,46 @@ function setup(opts: { providers?: ProviderConfig[]; options?: ApplyOptions } = 
 }
 
 describe('ApplyService', () => {
+  it('供應商換了具名憑證：既有 deployment 換成新憑證並立即重新健康檢查', async () => {
+    const { store, litellm, run } = setup();
+    store.add({ modelId: 'a' }, { modelId: 'b' });
+    litellm.credentials = ['groq', 'Groq-new'];
+    await run();
+    expect(litellm.deployments.map((d) => d.credentialName)).toEqual(['groq', 'groq']);
+    litellm.healthCheck.mockClear();
+
+    // 同一天內本來不需要再檢查，但憑證換了就要
+    store.providers = store.providers.map((p) => ({ ...p, credentialName: 'Groq-new' }));
+    const r = await run();
+
+    expect(litellm.names()).toEqual(['free/a', 'free/b']);
+    expect(litellm.deployments.every((d) => d.credentialName === 'Groq-new')).toBe(true);
+    expect(litellm.healthCheck).toHaveBeenCalledTimes(2);
+    expect(r.removed.sort()).toEqual(['free/a|groq/a', 'free/b|groq/b']);
+    expect(r.added.sort()).toEqual(['free/a|groq/a', 'free/b|groq/b']);
+    expect(r.errors).toEqual([]);
+  });
+
+  it('新憑證健康檢查沒過的模型會被撤回；試跑只列出會換掉的模型，不動 LiteLLM', async () => {
+    const { store, litellm, run } = setup({ options: { ...options, health: { ...options.health, failThreshold: 1 } } });
+    store.add({ modelId: 'a' });
+    litellm.credentials = ['groq', 'bad'];
+    await run();
+
+    store.providers = store.providers.map((p) => ({ ...p, credentialName: 'bad' }));
+    const dry = await run(true);
+    expect(dry.removed).toEqual(['free/a|groq/a']);
+    expect(dry.added).toEqual(['free/a|groq/a']);
+    expect(litellm.deployments.map((d) => d.credentialName)).toEqual(['groq']);
+    expect(litellm.remove).not.toHaveBeenCalled();
+
+    litellm.health.set('groq/a', { kind: 'failed', message: '401 invalid api key' });
+    const r = await run();
+    expect(litellm.deployments).toEqual([]);
+    expect(store.get('a')).toMatchObject({ status: 'unhealthy', lastError: expect.stringContaining('401') });
+    expect(r.removed).toEqual(['free/a|groq/a']);
+  });
+
   it('listed 模型試探加入並經 LiteLLM 健康檢查通過後保留，引用具名憑證', async () => {
     const { store, litellm, run } = setup();
     store.add({ modelId: 'a' }, { modelId: 'b' });

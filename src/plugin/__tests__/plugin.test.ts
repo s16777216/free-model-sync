@@ -151,6 +151,15 @@ describe('plugin app', () => {
           .fn()
           .mockResolvedValue({ generatedAt: '2026-01-01T00:00:00.000Z', running: null, providers: [], models: [], runs: [] }),
       },
+      credentials: {
+        setProviderCredential: vi.fn(async (provider: string, credentialName: string) =>
+          provider === 'nope'
+            ? { ok: false as const, code: 'provider_not_found' as const, error: 'Unknown provider: nope' }
+            : credentialName === 'missing'
+              ? { ok: false as const, code: 'credential_not_found' as const, error: 'no such credential' }
+              : { ok: true as const, provider, credentialName },
+        ),
+      },
       assets: memoryAssets({ 'app.js': 'console.log(1)', 'app.css': 'body{}', 'assets/inter-latin-ABC123.woff2': 'font' }),
     } satisfies PluginServices;
     return { services, app: createPluginApp(services, options) };
@@ -269,5 +278,29 @@ describe('plugin app', () => {
     });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ code: 'job_running', running: 'apply' });
+  });
+
+  it('更換供應商的具名憑證：需要登入，錯誤對應到 404／422／400', async () => {
+    const { app, services } = setup();
+    const put = (provider: string, body: unknown, token?: string) =>
+      app.request(`/api/providers/${provider}/credential`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      });
+    expect((await put('groq', { credentialName: 'Groq' })).status).toBe(401);
+
+    const token = await login(app);
+    const ok = await put('groq', { credentialName: '  Groq  ' }, token);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ ok: true, provider: 'groq', credentialName: 'Groq' });
+    // 名稱前後的空白會去掉，並記下是誰改的
+    expect(services.credentials.setProviderCredential).toHaveBeenCalledWith('groq', 'Groq', 'admin');
+
+    expect((await put('nope', { credentialName: 'Groq' }, token)).status).toBe(404);
+    const missing = await put('groq', { credentialName: 'missing' }, token);
+    expect(missing.status).toBe(422);
+    expect(await missing.json()).toMatchObject({ code: 'credential_not_found' });
+    expect((await put('groq', { credentialName: '' }, token)).status).toBe(400);
   });
 });

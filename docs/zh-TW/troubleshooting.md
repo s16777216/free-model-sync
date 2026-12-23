@@ -28,7 +28,7 @@ PocketBase 連不到 hono。通常是 hono 啟動失敗而一直重啟，看 `do
 
 ### 供應商被凍結，報告寫「LiteLLM 找不到具名憑證」
 
-PocketBase `providers.litellm_credential` 的名稱要和 LiteLLM Credentials 頁面上的名稱**完全一致**（大小寫、空白都算）。
+PocketBase `providers.litellm_credential` 的名稱要和 LiteLLM Credentials 頁面上的名稱**完全一致**（大小寫、空白都算）。plugin 頁面會用橫幅提醒，按**選擇憑證**就能從 LiteLLM 現有的憑證中挑一個。
 
 ### 報告寫「尚未取得模型清單」或「模型清單已超過 N 小時沒有更新」
 

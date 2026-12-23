@@ -127,6 +127,18 @@ export function FetchFailedBanner(p: { names: string[]; onView: () => void }) {
   );
 }
 
+export function CredentialMissingBanner(p: { names: string[]; onFix: () => void }) {
+  return (
+    <Banner
+      tone="destructive"
+      icon={CircleAlert}
+      title={t.credentialMissingBanner(p.names)}
+      rest={t.credentialMissingBannerRest(p.names.length)}
+      action={<Button size="sm" label={p.names.length === 1 ? t.chooseCredential : t.viewProviders} onClick={p.onFix} />}
+    />
+  );
+}
+
 export function LastJobBanner(p: { status: string; onView: () => void }) {
   return (
     <Banner

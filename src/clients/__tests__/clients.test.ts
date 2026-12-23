@@ -215,7 +215,7 @@ describe('LitellmAdminClient', () => {
         data: [
           {
             model_name: 'free/groq/a',
-            litellm_params: { model: 'groq/a' },
+            litellm_params: { model: 'groq/a', litellm_credential_name: 'Groq' },
             model_info: { id: 'id-1', managed_by: MANAGED_BY, sync_key: 'free/groq/a|groq/a', sync_provider: 'groq' },
           },
           { model_name: 'gpt-4o', litellm_params: { model: 'openai/gpt-4o' }, model_info: { id: 'id-2' } },
@@ -224,7 +224,7 @@ describe('LitellmAdminClient', () => {
       }),
     );
     expect(await client(fetchFn).listManaged()).toEqual([
-      { id: 'id-1', key: 'free/groq/a|groq/a', provider: 'groq', modelName: 'free/groq/a', litellmModel: 'groq/a' },
+      { id: 'id-1', key: 'free/groq/a|groq/a', provider: 'groq', modelName: 'free/groq/a', litellmModel: 'groq/a', credentialName: 'Groq' },
     ]);
     expect(fetchFn.mock.calls[0][0]).toBe('http://litellm.test/model/info');
     expect(headersOf(fetchFn).Authorization).toBe('Bearer sk-master');

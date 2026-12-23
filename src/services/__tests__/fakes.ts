@@ -80,6 +80,10 @@ export class MemoryStore implements ModelStore {
   updateHealth = vi.fn(async (id: string, fields: HealthFields) => {
     this.models = this.models.map((m) => (m.id === id ? { ...m, ...fields } : m));
   });
+  updateProviderCredential = vi.fn(async (providerId: string, credentialName: string) => {
+    this.providers = this.providers.map((p) => (p.id === providerId ? { ...p, credentialName } : p));
+  });
+
   updateProviderDiscovery = vi.fn(
     async (providerId: string, result: { lastDiscoveredAt?: string; error: string }) => {
       this.providers = this.providers.map((p) =>
@@ -111,14 +115,12 @@ export class MemoryStore implements ModelStore {
 
 /** 假的 LiteLLM：健康狀態依 litellm model 決定，預設健康 */
 export class FakeLitellm implements LitellmAdmin {
-  deployments: (ManagedDeployment & { credentialName: string })[] = [];
+  deployments: ManagedDeployment[] = [];
   credentials = ['groq', 'openrouter'];
   health = new Map<string, HealthResult>();
   private seq = 0;
 
-  listManaged = vi.fn(async () =>
-    this.deployments.map(({ credentialName: _c, ...d }) => d),
-  );
+  listManaged = vi.fn(async () => this.deployments.map((d) => ({ ...d })));
   listCredentials = vi.fn(async () => this.credentials);
   add = vi.fn(async (spec: DeploymentSpec) => {
     const id = `dep${++this.seq}`;

@@ -38,7 +38,7 @@
 
 ## LiteLLM 具名憑證
 
-每家要在 LiteLLM UI 的 **Credentials** 頁面建立具名憑證，名稱填進 PocketBase 的 `providers.litellm_credential`。
+每家要在 LiteLLM UI 的 **Credentials** 頁面建立具名憑證，名稱填進 PocketBase 的 `providers.litellm_credential`（也可以在 plugin 頁面用鉛筆按鈕選）。
 
 - **Cloudflare**：憑證要帶 `api_base: https://api.cloudflare.com/client/v4/accounts/<帳號 ID>/ai/run/`。
 

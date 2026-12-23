@@ -85,6 +85,8 @@ export interface ManagedDeployment {
   provider: string;
   modelName: string;
   litellmModel: string;
+  /** litellm_params.litellm_credential_name；沒有時為空字串 */
+  credentialName: string;
 }
 
 export type JobKind = 'discover' | 'apply';

@@ -91,6 +91,8 @@ export class LitellmAdminClient implements LitellmAdmin {
         provider: typeof info.sync_provider === 'string' ? info.sync_provider : '',
         modelName: item.model_name,
         litellmModel: item.litellm_params?.model ?? '',
+        credentialName:
+          typeof item.litellm_params?.litellm_credential_name === 'string' ? item.litellm_params.litellm_credential_name : '',
       });
     }
     return result;

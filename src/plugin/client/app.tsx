@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'hono/jsx/dom';
 import { onClaim } from './claim.js';
-import { ApiError, authenticate, clearToken, describeError, getOverview, startJob, type JobAction } from './api.js';
+import { ApiError, authenticate, clearToken, describeError, getOverview, setCredential, startJob, type JobAction } from './api.js';
 import {
   computeStats,
   groupRuns,
@@ -10,7 +10,7 @@ import {
   type ModelQuery,
   type Overview,
 } from './derive.js';
-import { ConfirmApply, ConfirmRun } from './dialogs.js';
+import { ConfirmApply, ConfirmRun, CredentialDialog } from './dialogs.js';
 import { AuthScreen, FirstLoadFailed, FirstRun, Skeleton, Toasts, type AuthState, type ToastItem } from './feedback.js';
 import { Header } from './header.js';
 import { fmtAgo, getLang, saveLang, setLang, t, type Lang } from './i18n.js';
@@ -18,6 +18,7 @@ import { JobSheet, JobsTab } from './jobs.js';
 import { finishedToast } from './labels.js';
 import { ModelsTab } from './models.js';
 import {
+  CredentialMissingBanner,
   FetchFailedBanner,
   LastJobBanner,
   RefreshFailedBanner,
@@ -46,6 +47,7 @@ export function App() {
   const [sheetRun, setSheetRun] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'run' | 'apply' | null>(null);
   const [errorFor, setErrorFor] = useState<string | null>(null);
+  const [credentialFor, setCredentialFor] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [now, setNow] = useState(Date.now());
   const [announce, setAnnounce] = useState('');
@@ -170,6 +172,24 @@ export function App() {
     void load();
   };
 
+  /** 成功回傳 null；失敗回傳錯誤說明，顯示在對話框裡 */
+  const saveCredential = async (provider: string, credentialName: string): Promise<string | null> => {
+    try {
+      await setCredential(provider, credentialName);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearToken();
+        setAuth({ kind: 'expired' });
+        return null;
+      }
+      return err instanceof ApiError && err.status !== 0 ? err.message : describeError(err);
+    }
+    setCredentialFor(null);
+    pushToast({ title: t.credentialSaved(provider, credentialName), description: t.credentialSavedHint, tone: 'success' });
+    void load();
+    return null;
+  };
+
   const changeLang = (next: Lang) => {
     setLang(next);
     saveLang(next);
@@ -201,6 +221,8 @@ export function App() {
   const sheetRecord = sheetRun ? data.runs.find((r) => r.runId === sheetRun) ?? null : null;
   const listAge = fmtAgo(stats.lastFetchedAt, now);
   const firstRun = !stats.hasList && data.models.length === 0;
+  const credentialMissing = data.providers.filter((p) => p.enabled && p.credentialFound === false);
+  const credentialProvider = credentialFor ? data.providers.find((p) => p.name === credentialFor) ?? null : null;
   const latestProblem = latest && !data.running && (latest.status === 'failed' || latest.status === 'partial') ? latest : null;
 
   return (
@@ -228,6 +250,15 @@ export function App() {
           onView={() => {
             setTab('providers');
             setErrorFor(stats.fetchFailed[0].name);
+          }}
+        />
+      ) : null}
+      {credentialMissing.length ? (
+        <CredentialMissingBanner
+          names={credentialMissing.map((p) => p.name)}
+          onFix={() => {
+            setTab('providers');
+            if (credentialMissing.length === 1) setCredentialFor(credentialMissing[0].name);
           }}
         />
       ) : null}
@@ -277,6 +308,7 @@ export function App() {
                 errorFor={errorFor}
                 setErrorFor={setErrorFor}
                 onOpen={(provider) => goModels({ provider })}
+                onCredential={setCredentialFor}
               />
             ) : tab === 'models' ? (
               <ModelsTab
@@ -305,6 +337,14 @@ export function App() {
 
       {sheetRecord ? (
         <JobSheet record={sheetRecord} onClose={() => setSheetRun(null)} onModel={(name) => goModels({ search: name })} />
+      ) : null}
+      {credentialProvider ? (
+        <CredentialDialog
+          provider={credentialProvider}
+          credentials={data.credentials}
+          onSave={(name) => saveCredential(credentialProvider.name, name)}
+          onCancel={() => setCredentialFor(null)}
+        />
       ) : null}
       {confirm === 'run' ? (
         <ConfirmRun stats={stats} now={now} onConfirm={() => void start({ request: 'run' })} onCancel={() => setConfirm(null)} />

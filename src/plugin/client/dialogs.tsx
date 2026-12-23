@@ -1,7 +1,8 @@
-import { useRef } from 'hono/jsx/dom';
+import { useRef, useState } from 'hono/jsx/dom';
 import { TriangleAlert } from 'lucide';
 import type { Child } from 'hono/jsx';
-import type { ProviderOverview, Stats } from './derive.js';
+import type { Overview, ProviderOverview, Stats } from './derive.js';
+import { Select } from './select.js';
 import { fmtAgo, fmtDateTime, t } from './i18n.js';
 import { Button, Icon, useModal } from './ui.js';
 
@@ -91,5 +92,80 @@ export function ConfirmApply(p: {
         </div>
       ) : null}
     </AlertDialog>
+  );
+}
+
+/** 選擇供應商要用的 LiteLLM 具名憑證；只改名稱，金鑰在 LiteLLM 管理 */
+export function CredentialDialog(p: {
+  provider: ProviderOverview;
+  credentials: Overview['credentials'];
+  /** 成功回傳 null，失敗回傳錯誤說明 */
+  onSave: (credentialName: string) => Promise<string | null>;
+  onCancel: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useModal(ref, p.onCancel);
+  const names = p.credentials.names;
+  const current = p.provider.credentialName;
+  // 目前的憑證不存在時不預選，避免一按儲存就對到不相干的憑證
+  const [value, setValue] = useState(names.includes(current) ? current : '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const canSave = p.credentials.available && value !== '' && value !== current && !saving;
+
+  const save = async () => {
+    if (!canSave) return;
+    setSaving(true);
+    setError('');
+    const failure = await p.onSave(value);
+    // 成功時對話框會被關掉，不用再更新狀態
+    if (failure) {
+      setSaving(false);
+      setError(t.credentialSaveFailed(failure));
+    }
+  };
+
+  return (
+    <>
+      <div class="overlay" />
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="credential-title" ref={ref}>
+        <h2 id="credential-title">{t.credentialDialogTitle(p.provider.name)}</h2>
+        <div class="stack">
+          <p>{t.credentialDialogBody}</p>
+          {p.provider.credentialFound === false ? (
+            <div class="callout callout-warning">
+              <div class="callout-title">
+                <Icon node={TriangleAlert} />
+                {t.credentialCurrentMissing(current)}
+              </div>
+            </div>
+          ) : null}
+          {!p.credentials.available ? (
+            <div class="callout callout-warning" role="alert">
+              {t.credentialUnavailable(p.credentials.error)}
+            </div>
+          ) : names.length === 0 ? (
+            <div class="callout">{t.credentialNone}</div>
+          ) : (
+            <div class="field">
+              <span class="field-label" aria-hidden="true">
+                {t.credentialSelect}
+              </span>
+              <Select ariaLabel={t.credentialSelect} class="select-full" placeholder={t.chooseCredential} value={value} options={names.map((n) => ({ value: n, label: n }))} onChange={setValue} />
+              <p class="small">{t.credentialApplyNote}</p>
+            </div>
+          )}
+          {error ? (
+            <p class="small text-destructive" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </div>
+        <div class="dialog-footer">
+          <Button label={t.cancel} onClick={p.onCancel} />
+          <Button variant="default" label={saving ? t.saving : t.save} disabled={!canSave} onClick={() => void save()} />
+        </div>
+      </div>
+    </>
   );
 }
