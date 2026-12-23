@@ -96,3 +96,7 @@ Synced models use short names. For example, OpenRouter's `google/gemma-4-31b-it:
 | [Configuration](docs/configuration.md) | All environment variables |
 | [Troubleshooting](docs/troubleshooting.md) | Common errors and fixes |
 | [Development](docs/development.md) | Local development, tests, adding a provider, project layout |
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Please report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).

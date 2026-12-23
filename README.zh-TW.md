@@ -96,3 +96,7 @@ curl -X POST http://localhost:8091/api/sync/run -H "Authorization: <token>" \
 | [設定](docs/zh-TW/configuration.md) | 所有環境變數 |
 | [疑難排解](docs/zh-TW/troubleshooting.md) | 常見錯誤與處理方式 |
 | [開發](docs/zh-TW/development.md) | 本機開發、測試、新增供應商、目錄結構 |
+
+## 參與貢獻
+
+見 [CONTRIBUTING.zh-TW.md](CONTRIBUTING.zh-TW.md)。安全性漏洞請依 [SECURITY.zh-TW.md](SECURITY.zh-TW.md) 私下回報。

@@ -19,3 +19,6 @@ pocketbase/pocketbase.exe
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Design drafts and review screenshots (kept locally, not in the repo)
+design/
