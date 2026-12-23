@@ -2,6 +2,7 @@ import { shortModelName } from '../domain/model-name.js';
 import type { JobRequest, ModelStatus, SyncRunRecord, TrackedModel } from '../domain/model.js';
 import type { ModelStore } from '../ports/model-store.port.js';
 import type { CredentialsService, CredentialsState } from './credentials.service.js';
+import type { ScheduleState, SyncScheduler } from './scheduler.service.js';
 import type { SyncJobs } from './sync-jobs.js';
 
 export interface ProviderOverview {
@@ -44,6 +45,8 @@ export interface Overview {
   providers: ProviderOverview[];
   /** LiteLLM 的具名憑證名稱（選擇憑證用） */
   credentials: CredentialsState;
+  /** 排程同步；沒有排程器時（測試）是 null */
+  schedule: ScheduleState | null;
   models: ModelOverview[];
   runs: SyncRunRecord[];
 }
@@ -60,7 +63,11 @@ export class StatusService {
   constructor(
     private readonly store: ModelStore,
     private readonly jobs: Pick<SyncJobs, 'status'>,
-    private readonly options: { modelPrefix: string; credentials?: Pick<CredentialsService, 'list'> } = { modelPrefix: '' },
+    private readonly options: {
+      modelPrefix: string;
+      credentials?: Pick<CredentialsService, 'list'>;
+      schedule?: Pick<SyncScheduler, 'state'>;
+    } = { modelPrefix: '' },
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
@@ -93,6 +100,7 @@ export class StatusService {
         };
       }),
       credentials,
+      schedule: this.options.schedule?.state() ?? null,
       models: models.map((m) => ({
         name: `${this.options.modelPrefix}${shortModelName(m.modelId)}`,
         provider: m.provider,

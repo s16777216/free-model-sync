@@ -65,10 +65,20 @@ The error message is in Traditional Chinese and names the running job.
   "last": {
     "discover": { "status": "success", "newlyListed": [], "delisted": [], "providers": {}, "errors": [] },
     "apply": { "status": "success", "added": [], "removed": [], "rejected": [], "providers": {}, "errors": [] }
+  },
+  "schedule": {
+    "enabled": true,
+    "cron": "0 4 * * *",
+    "timezone": "Asia/Taipei",
+    "nextRunAt": "2026-12-23T20:00:00.000Z",
+    "lastTrigger": null,
+    "error": "",
+    "updatedAt": "2026-12-23T08:00:00.000Z",
+    "updatedBy": "admin"
   }
 }
 ```
 
-`last` lives in memory only and is cleared when the service restarts. For the full history, see `sync_runs` or "Recent jobs" on the plugin page.
+`schedule` is the auto sync state: `nextRunAt` is null when it is off or invalid, `lastTrigger` says whether the last scheduled time started a job (`started: false` means it was skipped because another job was running), and `error` explains an invalid setting. `last` lives in memory only and is cleared when the service restarts. For the full history, see `sync_runs` or "Recent jobs" on the plugin page.
 
 The LiteLLM plugin can trigger the same jobs; see [LiteLLM plugin](litellm-plugin.md#routes) for its routes.

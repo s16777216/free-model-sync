@@ -1,6 +1,9 @@
 // 和 plugin 後端溝通：LiteLLM 的 session claim 換 token，之後帶 Bearer 呼叫 /api。
 import type { Overview } from './derive.js';
 
+import type { ScheduleSettings } from '../../domain/schedule.js';
+import type { SchedulePreview, ScheduleState } from '../../services/scheduler.service.js';
+
 export type ErrorCode =
   | 'session_invalid'
   | 'claim_invalid'
@@ -9,6 +12,7 @@ export type ErrorCode =
   | 'provider_not_found'
   | 'credential_not_found'
   | 'litellm_unavailable'
+  | 'schedule_invalid'
   | 'network'
   | 'http';
 
@@ -87,6 +91,14 @@ export const setProviderEnabled = (provider: string, enabled: boolean) =>
   request<{ ok: true; provider: string; enabled: boolean }>('PUT', `providers/${encodeURIComponent(provider)}/enabled`, {
     enabled,
   });
+
+/** 驗證 cron 與時區並計算接下來的執行時間（不寫入） */
+export const previewSchedule = (cron: string, timezone: string) =>
+  request<SchedulePreview>('POST', 'schedule/preview', { cron, timezone });
+
+/** 修改排程同步；成功時回傳新的狀態（含下一次執行時間） */
+export const setSchedule = (settings: ScheduleSettings) =>
+  request<{ ok: true; schedule: ScheduleState }>('PUT', 'schedule', settings);
 
 /** HTTP 狀態碼與原因，給「無法更新」橫幅用 */
 export function describeError(err: unknown): string {

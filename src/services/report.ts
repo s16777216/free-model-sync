@@ -16,6 +16,7 @@ export function emptyReport(
     kind,
     dryRun,
     request: meta?.request ?? null,
+    trigger: meta?.trigger ?? 'manual',
     groupId: meta?.groupId ?? '',
     step: meta?.step ?? 0,
     status: 'success',

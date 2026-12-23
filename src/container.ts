@@ -10,6 +10,7 @@ import { ApplyService } from './services/apply.service.js';
 import { DiscoveryService } from './services/discovery.service.js';
 import { CredentialsService } from './services/credentials.service.js';
 import { ProviderSettingsService } from './services/provider-settings.service.js';
+import { SyncScheduler } from './services/scheduler.service.js';
 import { StatusService } from './services/status.service.js';
 import { SyncJobs } from './services/sync-jobs.js';
 
@@ -105,10 +106,12 @@ export function createServices() {
   const jobs = new SyncJobs(discovery, apply, store, logger);
   const credentials = new CredentialsService(store, litellm, logger);
   const providerSettings = new ProviderSettingsService(store, logger);
-  const status = new StatusService(store, jobs, { modelPrefix, credentials });
+  // 排程在 index.ts 呼叫 scheduler.start() 才開始（測試建立 services 時不會啟動計時器）
+  const scheduler = new SyncScheduler(store, jobs, logger);
+  const status = new StatusService(store, jobs, { modelPrefix, credentials, schedule: scheduler });
 
   // 只暴露抽象/Service，不直接對路由層暴露具體的 PocketBase 實例（符合 DIP）
-  return { logger, jobs, status, credentials, providerSettings };
+  return { logger, jobs, status, credentials, providerSettings, scheduler };
 }
 
 export type Services = ReturnType<typeof createServices>;

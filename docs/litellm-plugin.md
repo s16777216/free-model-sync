@@ -13,10 +13,11 @@ The page is styled to match the LiteLLM Admin UI (light and dark) and shows:
   - The change takes effect on the next sync: models already in LiteLLM are removed and re-added with the new credential, then health-checked again.
   - The switch in the status column enables or disables the provider. Disabling asks for confirmation, because the next sync removes all of its models from LiteLLM (their records and settings are kept). After enabling, run a full sync to fetch its list and add its models.
 - **Models**: search by name, model id or error; filter by provider and status; sort by context length. Click an error to read or copy it in full.
-- **Jobs**: the 10 most recent jobs (from `sync_runs`). The two steps of a full sync are labelled "step 1 of 2" and "step 2 of 2". Click a row to see what was added, removed or rolled back.
+- **Jobs**: the 10 most recent jobs (from `sync_runs`). The two steps of a full sync are labelled "step 1 of 2" and "step 2 of 2", and jobs started by auto sync are marked **Scheduled**. Click a row to see what was added, removed or rolled back.
 - Actions:
   - **Preview changes**: a dry-run apply.
   - **Sync now**: a full sync, which asks for confirmation first.
+  - **Auto sync**: the button shows when the next scheduled sync runs, or that auto sync is off. It opens a dialog to turn it on or off, pick a frequency or enter a cron expression, and choose the time zone. The dialog previews the next run times and checks the expression as you type. See [Sync rules](sync-rules.md#auto-sync) for how scheduled syncs run.
   - The ⋯ menu: **Fetch lists only**, **Apply current lists…** (asks for confirmation) and the language.
   - While a job runs, a banner shows its progress. When it finishes, a notification shows the result.
 
@@ -66,15 +67,17 @@ If something goes wrong, see [Troubleshooting](troubleshooting.md#litellm-plugin
 | `GET /app.js`, `/app.css`, `/assets/*` | None | The bundled front end (built into `dist/plugin/public`) |
 | `GET /api/plugin-manifest` | None | Name, version and sidebar items |
 | `POST /api/plugin-auth` `{"session_claim": "..."}` | Session claim | Exchange the claim for a session token |
-| `GET /api/overview` | Session token | Providers, models and the 10 most recent jobs |
+| `GET /api/overview` | Session token | Providers, models, the 10 most recent jobs and the auto sync state |
 | `POST /api/sync/discover`, `/api/sync/apply`, `/api/sync/run` | Session token | Trigger a job; same parameters as the [API](api.md) |
 | `PUT /api/providers/:name/enabled` `{"enabled": true}` | Session token | Enable or disable the provider; takes effect on the next sync |
+| `PUT /api/schedule` `{"enabled": true, "cron": "0 4 * * *", "timezone": "Asia/Taipei"}` | Session token | Change auto sync; takes effect immediately and returns the new state with `nextRunAt` |
+| `POST /api/schedule/preview` `{"cron": "...", "timezone": "..."}` | Session token | Check an expression and return the next run times without saving (always 200; `ok` says whether it is valid) |
 | `PUT /api/providers/:name/credential` `{"credentialName": "..."}` | Session token | Use another existing LiteLLM named credential for this provider (name only) |
 | `GET /health` | None | Liveness check |
 
 The session token signing key is generated randomly at startup, so old tokens stop working after hono restarts. The page then asks you to reload the LiteLLM page to sign in again.
 
-Errors carry a `code` the page uses to show the right message: `claim_invalid` and `session_invalid` (401), `role_forbidden` (403, with `role` and `allowed`) and `job_running` (409, with the running job). Changing a credential can return `provider_not_found` (404), `credential_not_found` (422) or `litellm_unavailable` (502).
+Errors carry a `code` the page uses to show the right message: `claim_invalid` and `session_invalid` (401), `role_forbidden` (403, with `role` and `allowed`) and `job_running` (409, with the running job). Changing a credential can return `provider_not_found` (404), `credential_not_found` (422) or `litellm_unavailable` (502). Changing auto sync can return `schedule_invalid` (422, with `field` and `reason`: `fields`, `invalid`, `never` or `too_frequent`).
 
 ## Related settings
 

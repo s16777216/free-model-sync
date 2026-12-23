@@ -5,6 +5,7 @@ import { applyRequestSchema } from '../dto/sync.dto.js';
 import type { Logger } from '../ports/logger.port.js';
 import type { CredentialsService } from '../services/credentials.service.js';
 import type { ProviderSettingsService } from '../services/provider-settings.service.js';
+import type { SyncScheduler } from '../services/scheduler.service.js';
 import type { StatusService } from '../services/status.service.js';
 import type { JobRequest, SyncJobs } from '../services/sync-jobs.js';
 import { renderIndexHtml } from './assets.js';
@@ -33,6 +34,8 @@ export interface PluginServices {
   credentials: Pick<CredentialsService, 'setProviderCredential'>;
   /** 啟用／停用供應商 */
   providerSettings: Pick<ProviderSettingsService, 'setEnabled'>;
+  /** 修改排程同步 */
+  scheduler: Pick<SyncScheduler, 'update' | 'preview'>;
   /** 打包好的前端（app.js、app.css、字型） */
   assets: StaticAssets;
 }
@@ -42,6 +45,12 @@ type PluginEnv = { Variables: { user: PluginUser } };
 const authRequestSchema = z.object({ session_claim: z.string().min(1).max(4096) });
 const credentialRequestSchema = z.object({ credentialName: z.string().trim().min(1).max(200) });
 const enabledRequestSchema = z.object({ enabled: z.boolean() });
+const schedulePreviewSchema = z.object({ cron: z.string().max(100), timezone: z.string().max(100) });
+const scheduleRequestSchema = z.object({
+  enabled: z.boolean(),
+  cron: z.string().max(100),
+  timezone: z.string().max(100),
+});
 const SET_CREDENTIAL_STATUS = { provider_not_found: 404, credential_not_found: 422, litellm_unavailable: 502 } as const;
 
 /**
@@ -106,6 +115,16 @@ export function createPluginApp(services: PluginServices, options: PluginOptions
         c.get('user').userId,
       );
       if (!result.ok) return c.json(result, 404);
+      return c.json(result);
+    })
+    // 驗證結果一律回 200（ok 表示有效），讓對話框邊輸入邊預覽
+    .post('/schedule/preview', zValidator('json', schedulePreviewSchema), (c) => {
+      const { cron, timezone } = c.req.valid('json');
+      return c.json(services.scheduler.preview(cron, timezone));
+    })
+    .put('/schedule', zValidator('json', scheduleRequestSchema), async (c) => {
+      const result = await services.scheduler.update(c.req.valid('json'), c.get('user').userId);
+      if (!result.ok) return c.json(result, 422);
       return c.json(result);
     });
 

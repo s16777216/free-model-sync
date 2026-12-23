@@ -9,6 +9,7 @@ function createMockServices(startResult = true) {
       start: vi.fn().mockReturnValue(startResult),
       status: vi.fn().mockReturnValue({ running: startResult ? null : 'discover', last: {} }),
     },
+    scheduler: { state: vi.fn().mockReturnValue({ enabled: false, nextRunAt: null }) },
   } as unknown as Services;
 }
 
@@ -78,6 +79,6 @@ describe('Hono App 路由與密鑰驗證', () => {
   it('GET /status 回傳執行狀態', async () => {
     const app = createApp(createMockServices(), 'test-secret');
     const res = await app.request('/status', { headers });
-    expect(await res.json()).toEqual({ running: null, last: {} });
+    expect(await res.json()).toEqual({ running: null, last: {}, schedule: { enabled: false, nextRunAt: null } });
   });
 });

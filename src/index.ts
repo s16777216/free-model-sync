@@ -9,6 +9,9 @@ import { fileAssets } from './plugin/static.js';
 
 const services = createServices();
 
+// 排程同步：依 PocketBase sync_schedule 的設定定期執行完整同步（預設關閉）
+void services.scheduler.start();
+
 // 內部 API：只給 PocketBase 呼叫（X-Webhook-Secret）
 const port = Number(process.env.HONO_PORT || 3000);
 serve({ fetch: createApp(services).fetch, port });

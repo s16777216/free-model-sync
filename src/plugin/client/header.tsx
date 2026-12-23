@@ -1,6 +1,7 @@
 import { useRef, useState } from 'hono/jsx/dom';
-import { Boxes, Check, CloudDownload, CloudUpload, Ellipsis, FlaskConical, RefreshCw } from 'lucide';
-import { LANGS, getLang, t, type Lang } from './i18n.js';
+import { Boxes, CalendarClock, Check, CloudDownload, CloudUpload, Ellipsis, FlaskConical, RefreshCw } from 'lucide';
+import { LANGS, fmtAgo, fmtInZone, getLang, t, type Lang } from './i18n.js';
+import { scheduleButtonLabel, type ScheduleState } from './schedule.js';
 import { Button, Icon, menuKeyNav, useDismiss, usePosition, type AnchorRef } from './ui.js';
 
 export interface HeaderProps {
@@ -12,6 +13,10 @@ export interface HeaderProps {
   onFetch: () => void;
   onApply: () => void;
   onLang: (lang: Lang) => void;
+  /** 排程同步；沒有時不顯示按鈕 */
+  schedule: ScheduleState | null;
+  now: number;
+  onSchedule: () => void;
 }
 
 export function Header(p: HeaderProps) {
@@ -28,6 +33,21 @@ export function Header(p: HeaderProps) {
         <p class="page-desc">{t.appDescription}</p>
       </div>
       <div class="page-actions">
+        {p.schedule ? (
+          <Button
+            icon={CalendarClock}
+            label={scheduleButtonLabel(p.schedule, p.now, fmtAgo)}
+            title={
+              p.schedule.error
+                ? t.scheduleError(p.schedule.error)
+                : p.schedule.enabled && p.schedule.nextRunAt
+                  ? `${fmtInZone(p.schedule.nextRunAt, p.schedule.timezone)} · ${p.schedule.cron}`
+                  : undefined
+            }
+            hasPopup="dialog"
+            onClick={p.onSchedule}
+          />
+        ) : null}
         <span class="tooltip-wrap">
           <Button
             icon={FlaskConical}

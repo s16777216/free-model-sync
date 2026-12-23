@@ -167,6 +167,18 @@ describe('plugin app', () => {
             : { ok: true as const, provider, enabled },
         ),
       },
+      scheduler: {
+        preview: vi.fn((cron: string) =>
+          cron === 'bad'
+            ? { ok: false as const, field: 'cron' as const, reason: 'invalid' as const, error: 'Invalid cron expression' }
+            : { ok: true as const, next: ['2026-12-23T20:00:00.000Z'] },
+        ),
+        update: vi.fn(async (input: { enabled: boolean; cron: string; timezone: string }) =>
+          input.cron === 'bad'
+            ? { ok: false as const, code: 'schedule_invalid' as const, field: 'cron' as const, reason: 'invalid' as const, error: 'Invalid cron expression' }
+            : { ok: true as const, schedule: { ...input, nextRunAt: null, lastTrigger: null, error: '', updatedAt: null, updatedBy: 'admin' } },
+        ),
+      },
       assets: memoryAssets({ 'app.js': 'console.log(1)', 'app.css': 'body{}', 'assets/inter-latin-ABC123.woff2': 'font' }),
     } satisfies PluginServices;
     return { services, app: createPluginApp(services, options) };
@@ -329,5 +341,40 @@ describe('plugin app', () => {
 
     expect((await put('nope', { enabled: true }, token)).status).toBe(404);
     expect((await put('groq', { enabled: 'yes' }, token)).status).toBe(400);
+  });
+
+  it('修改排程：需要登入，無效時回 422 與原因', async () => {
+    const { app, services } = setup();
+    const put = (body: unknown, token?: string) =>
+      app.request('/api/schedule', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      });
+    const body = { enabled: true, cron: '0 4 * * *', timezone: 'Asia/Taipei' };
+    expect((await put(body)).status).toBe(401);
+
+    const token = await login(app);
+    const ok = await put(body, token);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ ok: true, schedule: { cron: '0 4 * * *', timezone: 'Asia/Taipei' } });
+    expect(services.scheduler.update).toHaveBeenCalledWith(body, 'admin');
+
+    const bad = await put({ ...body, cron: 'bad' }, token);
+    expect(bad.status).toBe(422);
+    expect(await bad.json()).toMatchObject({ code: 'schedule_invalid', field: 'cron' });
+    expect((await put({ enabled: 'yes', cron: '', timezone: '' }, token)).status).toBe(400);
+
+    const preview = (body: unknown, auth = token) =>
+      app.request('/api/schedule/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
+        body: JSON.stringify(body),
+      });
+    expect(await (await preview({ cron: '0 4 * * *', timezone: 'UTC' })).json()).toEqual({ ok: true, next: ['2026-12-23T20:00:00.000Z'] });
+    const invalid = await preview({ cron: 'bad', timezone: 'UTC' });
+    expect(invalid.status).toBe(200);
+    expect(await invalid.json()).toMatchObject({ ok: false, field: 'cron' });
+    expect((await preview({ cron: '0 4 * * *', timezone: 'UTC' }, 'nope')).status).toBe(401);
   });
 });

@@ -226,6 +226,39 @@ const en = {
   providerEnabled: (provider: string) => `${provider} enabled`,
   providerEnabledHint: 'Run a full sync to fetch its list and add its models.',
   toggleFailed: (detail: string) => `Couldn't change the provider: ${detail}`,
+  // 排程同步
+  autoSyncNext: (when: string) => `Auto sync ${when}`,
+  autoSyncOff: 'Auto sync off',
+  autoSyncProblem: 'Auto sync: check settings',
+  scheduleTitle: 'Auto sync',
+  scheduleBody: 'Run a full sync (fetch lists, then update LiteLLM) on a schedule.',
+  scheduleEnable: 'Run on a schedule',
+  scheduleFrequency: 'Frequency',
+  presetDaily: 'Every day at 04:00',
+  presetEvery12h: 'Every 12 hours',
+  presetEvery6h: 'Every 6 hours',
+  presetWeekly: 'Every Monday at 04:00',
+  presetCustom: 'Custom',
+  scheduleCron: 'Cron expression',
+  scheduleCronHelp: 'minute hour day month weekday, for example 0 4 * * * (every day at 04:00)',
+  scheduleTimezone: 'Time zone',
+  useBrowserTimezone: (tz: string) => `Use my time zone (${tz})`,
+  scheduleNextRuns: 'Next runs',
+  scheduleNextRunsOff: 'Would run at (turn it on to start)',
+  scheduleNoteTitle: 'How scheduled syncs run',
+  scheduleNote:
+    "They run for real, like Sync now, and are skipped if another job is still running. Health checks use the providers' free quota. Runs missed while the service is down aren't made up.",
+  scheduleBadFields: 'Use 5 fields: minute hour day month weekday',
+  scheduleBadCron: "This isn't a valid cron expression",
+  scheduleNever: 'This expression never runs',
+  scheduleTooFrequent: (min: number) => `Scheduled syncs can run at most once every ${min} minutes`,
+  scheduleBadTimezone: 'Unknown time zone',
+  scheduleSaved: 'Auto sync saved',
+  scheduleSavedOn: (when: string) => `Next run: ${when}`,
+  scheduleSavedOff: 'Auto sync is off.',
+  scheduleSaveFailed: (detail: string) => `Couldn't save: ${detail}`,
+  scheduleError: (detail: string) => `Auto sync isn't running: ${detail}`,
+  scheduledTag: 'Scheduled',
 };
 
 export type Messages = typeof en;
@@ -422,6 +455,37 @@ const zhTW: Messages = {
   providerEnabled: (provider) => `已啟用 ${provider}`,
   providerEnabledHint: '執行完整同步，取得它的清單並加入模型。',
   toggleFailed: (detail) => `無法變更供應商：${detail}`,
+  autoSyncNext: (when) => `自動同步：${when}`,
+  autoSyncOff: '自動同步：關閉',
+  autoSyncProblem: '自動同步：請檢查設定',
+  scheduleTitle: '自動同步',
+  scheduleBody: '依排程執行完整同步（取得清單後更新 LiteLLM）。',
+  scheduleEnable: '依排程執行',
+  scheduleFrequency: '頻率',
+  presetDaily: '每天 04:00',
+  presetEvery12h: '每 12 小時',
+  presetEvery6h: '每 6 小時',
+  presetWeekly: '每週一 04:00',
+  presetCustom: '自訂',
+  scheduleCron: 'Cron 運算式',
+  scheduleCronHelp: '分 時 日 月 星期，例如 0 4 * * *（每天 04:00）',
+  scheduleTimezone: '時區',
+  useBrowserTimezone: (tz) => `使用我的時區（${tz}）`,
+  scheduleNextRuns: '接下來的執行時間',
+  scheduleNextRunsOff: '開啟後會在這些時間執行',
+  scheduleNoteTitle: '排程同步怎麼執行',
+  scheduleNote: '和「立即同步」一樣正式執行；如果還有工作在跑，這一次會略過。健康檢查會用到供應商的免費額度。服務停機期間錯過的排程不會補跑。',
+  scheduleBadFields: '請填 5 個欄位：分 時 日 月 星期',
+  scheduleBadCron: '這不是有效的 cron 運算式',
+  scheduleNever: '這個運算式永遠不會執行',
+  scheduleTooFrequent: (min) => `排程同步最多每 ${min} 分鐘執行一次`,
+  scheduleBadTimezone: '未知的時區',
+  scheduleSaved: '已儲存自動同步',
+  scheduleSavedOn: (when) => `下次執行：${when}`,
+  scheduleSavedOff: '自動同步已關閉。',
+  scheduleSaveFailed: (detail) => `無法儲存：${detail}`,
+  scheduleError: (detail) => `自動同步沒有在執行：${detail}`,
+  scheduledTag: '排程',
 };
 
 const DICTS: Record<Lang, Messages> = { en, 'zh-TW': zhTW };
@@ -494,6 +558,26 @@ export function fmtDateTime(iso: string | null | undefined): string {
     minute: '2-digit',
     hour12: false,
   }).format(d);
+}
+
+/** 指定時區的時間：Wed, Dec 24, 04:00 (Asia/Taipei) */
+export function fmtInZone(iso: string | null | undefined, timeZone: string): string {
+  const d = parse(iso);
+  if (!d) return '—';
+  try {
+    const text = new Intl.DateTimeFormat(current, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone,
+    }).format(d);
+    return `${text} (${timeZone})`;
+  } catch {
+    return fmtDateTime(iso);
+  }
 }
 
 /** 完整時間，給 title 用 */
