@@ -3,10 +3,17 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight
 import { filterModels, paginate, type ModelOverview, type ModelQuery, type ProviderOverview, type StatusFilter } from './derive.js';
 import { fmtAgo, fmtContext, t } from './i18n.js';
 import { ErrorPopover } from './providers.js';
+import { Select, type SelectOption } from './select.js';
 import { Button, CopyButton, Icon, StatusBadge, Tag } from './ui.js';
 
 export const PAGE_SIZES = [25, 50, 100];
 const STATUSES: StatusFilter[] = ['active', 'discovered', 'unhealthy', 'removed'];
+const STATUS_DOT: Record<string, SelectOption<StatusFilter>['dot']> = {
+  active: 'success',
+  discovered: 'muted',
+  unhealthy: 'warning',
+  removed: 'muted',
+};
 
 export function ModelsTab(p: {
   models: ModelOverview[];
@@ -43,32 +50,18 @@ export function ModelsTab(p: {
               onInput={(e: Event) => p.onQuery({ search: (e.target as HTMLInputElement).value })}
             />
           </label>
-          <select
-            class="select"
-            aria-label={t.provider}
+          <Select
+            ariaLabel={t.provider}
             value={p.query.provider}
-            onChange={(e: Event) => p.onQuery({ provider: (e.target as HTMLSelectElement).value })}
-          >
-            <option value="">{t.allProviders}</option>
-            {p.providers.map((pr) => (
-              <option value={pr.name} selected={pr.name === p.query.provider}>
-                {pr.name}
-              </option>
-            ))}
-          </select>
-          <select
-            class="select"
-            aria-label={t.status}
+            options={[{ value: '', label: t.allProviders }, ...p.providers.map((pr) => ({ value: pr.name, label: pr.name }))]}
+            onChange={(provider) => p.onQuery({ provider })}
+          />
+          <Select<StatusFilter>
+            ariaLabel={t.status}
             value={p.query.status}
-            onChange={(e: Event) => p.onQuery({ status: (e.target as HTMLSelectElement).value as StatusFilter })}
-          >
-            <option value="">{t.allStatuses}</option>
-            {STATUSES.map((s) => (
-              <option value={s} selected={s === p.query.status}>
-                {s}
-              </option>
-            ))}
-          </select>
+            options={[{ value: '', label: t.allStatuses }, ...STATUSES.map((s) => ({ value: s, label: s, dot: STATUS_DOT[s] }))]}
+            onChange={(status) => p.onQuery({ status })}
+          />
           {filtering ? (
             <Button variant="ghost" icon={X} label={t.reset} onClick={() => p.onQuery({ search: '', provider: '', status: '' })} />
           ) : null}
@@ -167,20 +160,16 @@ export function ModelsTab(p: {
           </div>
         )}
         <div class="panel-footer">
-          <label class="cell-inline muted">
-            {t.rowsPerPage}
-            <select
-              class="select"
+          <div class="cell-inline muted">
+            <span aria-hidden="true">{t.rowsPerPage}</span>
+            <Select
+              ariaLabel={t.rowsPerPage}
+              class="select-sm"
               value={String(p.pageSize)}
-              onChange={(e: Event) => p.onPageSize(Number((e.target as HTMLSelectElement).value))}
-            >
-              {PAGE_SIZES.map((n) => (
-                <option value={String(n)} selected={n === p.pageSize}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))}
+              onChange={(v) => p.onPageSize(Number(v))}
+            />
+          </div>
           <div class="pager">
             <span class="muted">{t.range(view.from, view.to, filtered.length)}</span>
             <Button size="sm" icon={ChevronLeft} label={t.previous} disabled={view.page <= 1} onClick={() => p.onPage(view.page - 1)} />
