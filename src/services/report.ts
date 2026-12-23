@@ -1,4 +1,4 @@
-import type { JobKind, SyncReport } from '../domain/model.js';
+import type { JobKind, RunMeta, SyncReport } from '../domain/model.js';
 
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -9,11 +9,15 @@ export function emptyReport(
   kind: JobKind,
   dryRun: boolean,
   startedAt: string,
+  meta: RunMeta | null = null,
 ): SyncReport {
   return {
     runId,
     kind,
     dryRun,
+    request: meta?.request ?? null,
+    groupId: meta?.groupId ?? '',
+    step: meta?.step ?? 0,
     status: 'success',
     startedAt,
     finishedAt: startedAt,

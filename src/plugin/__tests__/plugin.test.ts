@@ -4,6 +4,7 @@ import { createPluginApp, type PluginOptions, type PluginServices } from '../app
 import { pluginOptionsFromEnv } from '../config.js';
 import { decryptFernet, parseFernetKey } from '../fernet.js';
 import { SessionTokens, verifySessionClaim } from '../session.js';
+import { memoryAssets } from '../static.js';
 
 /** 跟 LiteLLM（Python cryptography）一樣產生 Fernet token */
 function encryptFernet(key: Buffer, plaintext: string, timestamp: number): string {
@@ -145,7 +146,12 @@ describe('plugin app', () => {
         start: vi.fn().mockReturnValue(startResult),
         status: vi.fn().mockReturnValue({ running: startResult ? null : 'apply', last: {} }),
       },
-      status: { overview: vi.fn().mockResolvedValue({ running: null, providers: [], models: [], runs: [] }) },
+      status: {
+        overview: vi
+          .fn()
+          .mockResolvedValue({ generatedAt: '2026-01-01T00:00:00.000Z', running: null, providers: [], models: [], runs: [] }),
+      },
+      assets: memoryAssets({ 'app.js': 'console.log(1)', 'app.css': 'body{}', 'assets/inter-latin-ABC123.woff2': 'font' }),
     } satisfies PluginServices;
     return { services, app: createPluginApp(services, options) };
   }
@@ -174,7 +180,22 @@ describe('plugin app', () => {
     expect(csp).toContain("script-src 'self'");
     const html = await res.text();
     expect(html).toContain('"allowedOrigins":["http://localhost:4000"]');
-    expect((await app.request('/app.js')).headers.get('Content-Type')).toContain('javascript');
+    expect(html).toContain('<script src="app.js" defer></script>');
+    expect(csp).toContain("font-src 'self'");
+  });
+
+  it('提供打包好的前端：app.js / app.css 每次確認，assets 長期快取，其他路徑 404', async () => {
+    const { app } = setup();
+    const js = await app.request('/app.js');
+    expect(js.headers.get('Content-Type')).toContain('javascript');
+    expect(js.headers.get('Cache-Control')).toBe('no-cache');
+    expect(await js.text()).toBe('console.log(1)');
+    expect((await app.request('/app.css')).headers.get('Content-Type')).toContain('text/css');
+    const font = await app.request('/assets/inter-latin-ABC123.woff2');
+    expect(font.headers.get('Content-Type')).toBe('font/woff2');
+    expect(font.headers.get('Cache-Control')).toContain('immutable');
+    expect((await app.request('/assets/missing-X.woff2')).status).toBe(404);
+    expect((await app.request('/assets/..%2Fapp.js')).status).toBe(404);
   });
 
   it('manifest 不需要登入', async () => {
@@ -192,14 +213,20 @@ describe('plugin app', () => {
 
     const viewer = await auth(app, claimFor({ user_role: 'internal_user' }, { timestamp: now }));
     expect(viewer.status).toBe(403);
+    // 前端依 code 顯示對應語言的訊息
+    expect(await viewer.json()).toMatchObject({ code: 'role_forbidden', role: 'internal_user', allowed: ['proxy_admin'] });
 
     expect((await auth(app, claimFor({}, { timestamp: now - 120 }))).status).toBe(401);
-    expect((await auth(app, 'garbage')).status).toBe(401);
+    const bad = await auth(app, 'garbage');
+    expect(bad.status).toBe(401);
+    expect(await bad.json()).toMatchObject({ code: 'claim_invalid' });
   });
 
   it('API 需要工作階段 token', async () => {
     const { app, services } = setup();
-    expect((await app.request('/api/overview')).status).toBe(401);
+    const anon = await app.request('/api/overview');
+    expect(anon.status).toBe(401);
+    expect(await anon.json()).toMatchObject({ code: 'session_invalid' });
     expect(
       (await app.request('/api/overview', { headers: { Authorization: 'Bearer nope' } })).status,
     ).toBe(401);
@@ -241,5 +268,6 @@ describe('plugin app', () => {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'job_running', running: 'apply' });
   });
 });

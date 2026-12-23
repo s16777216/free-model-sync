@@ -13,10 +13,14 @@ describe('StatusService', () => {
     );
     store.runs.push(report('discover'), { ...report('apply'), runId: 'run2' });
 
-    const overview = await new StatusService(store, {
-      status: () => ({ running: 'apply', last: {} }),
-    }).overview(1);
+    const overview = await new StatusService(
+      store,
+      { status: () => ({ running: 'apply', last: {} }) },
+      { modelPrefix: 'free/' },
+      () => new Date('2026-01-02T03:04:05.000Z'),
+    ).overview(1);
 
+    expect(overview.generatedAt).toBe('2026-01-02T03:04:05.000Z');
     expect(overview.running).toBe('apply');
     expect(overview.providers).toEqual([
       expect.objectContaining({
@@ -34,6 +38,8 @@ describe('StatusService', () => {
     ]);
     expect(overview.models.map((m) => m.modelId)).toEqual(['a', 'b', 'c', 'x/y:free']);
     expect(overview.models[1]).toMatchObject({ status: 'unhealthy', lastError: 'boom' });
+    // LiteLLM 上的名稱：前綴 + 短名稱
+    expect(overview.models[3].name).toBe('free/y');
     // 新的在前，且依 limit 截斷
     expect(overview.runs.map((r) => r.runId)).toEqual(['run2']);
   });

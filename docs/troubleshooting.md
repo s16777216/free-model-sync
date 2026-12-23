@@ -10,7 +10,7 @@ docker logs --tail 50 free-model-sync-hono
 docker logs --tail 50 free-model-sync-pocketbase
 ```
 
-Messages shown by the service and the plugin page are in Traditional Chinese; this page quotes them with an English translation.
+The service's log messages are in Traditional Chinese; this page quotes them with an English translation. The plugin page is in English or Traditional Chinese (switch in its ⋯ menu); this page quotes the English text.
 
 ## Startup
 
@@ -42,7 +42,7 @@ Their health checks are hitting temporary errors (rate limits, quota, overload, 
 
 ### A model stays unhealthy
 
-Check "最近錯誤" (last error) in the models table on the plugin page, or `models.last_error`. Common causes:
+Check "Last error" in the Models tab of the plugin page, or `models.last_error`. Common causes:
 
 | Error | Cause | Fix |
 | :--- | :--- | :--- |
@@ -50,7 +50,6 @@ Check "最近錯誤" (last error) in the models table on the plugin page, or `mo
 | NVIDIA `404` | The model isn't enabled for your account | Set it to `blocked` |
 | Cloudflare: deprecated, license terms required, not on the free plan | Restrictions of the model itself | Accept the terms in Cloudflare where required; otherwise set it to `blocked` |
 | Groq asks you to accept terms | Some models require accepting terms in the Groq Console first | Accept them in the Groq Console, or set it to `blocked` |
-| OpenCode "Free usage limit reached… subscribe to OpenCode Go" | The free models are only for OpenCode's own tools | Disable the `opencode` provider |
 | No access | Your account can't use this model | Set it to `blocked` |
 
 Unhealthy models are rechecked every `HEALTHCHECK_INTERVAL_HOURS` (24 hours by default) and go live automatically once the problem is fixed.
@@ -71,7 +70,7 @@ The browser reached the plugin URL, but nothing is listening. Check in order:
 2. Whether `docker compose ps` shows `0.0.0.0:3100->3100/tcp` for hono.
 3. Whether the `url` registered in LiteLLM is reachable from the **browser**. When LiteLLM and the browser are on different machines, `localhost` means the browser's machine.
 
-### The page says "一直沒有收到 LiteLLM 的登入資訊" (never received sign-in info from LiteLLM)
+### The page says "Can't reach LiteLLM sign-in"
 
 LiteLLM didn't pass a session claim in:
 
@@ -79,7 +78,7 @@ LiteLLM didn't pass a session claim in:
 - The plugin name registered in LiteLLM differs from `PLUGIN_NAME` (returns 404).
 - `PLUGIN_ALLOWED_ORIGINS` doesn't include the LiteLLM UI origin, so the page ignores the message.
 
-### The page says "無法驗證 LiteLLM 的身分" (couldn't verify the LiteLLM identity)
+### The page says "Couldn't verify your LiteLLM sign-in"
 
 The claim couldn't be decrypted because `PLUGIN_AUTH_KEY` doesn't match LiteLLM's key:
 
@@ -87,7 +86,7 @@ The claim couldn't be decrypted because `PLUGIN_AUTH_KEY` doesn't match LiteLLM'
 - The name used to compute the key differs from `PLUGIN_NAME`.
 - The two hosts' clocks are too far apart (a claim is valid for only 30 seconds).
 
-### The page says "需要 proxy_admin 角色" (proxy_admin role required)
+### The page says "Needs the proxy_admin role"
 
 The user signed in to LiteLLM isn't a `proxy_admin`. Sign in as an admin, or add other roles to `PLUGIN_ALLOWED_ROLES`.
 
@@ -95,6 +94,6 @@ The user signed in to LiteLLM isn't a `proxy_admin`. Sign in as an admin, or add
 
 `PLUGIN_ALLOWED_ORIGINS` doesn't match the LiteLLM UI origin. The origin is `scheme://host:port` from the browser's address bar; `localhost` and `127.0.0.1` are different origins.
 
-### The page says "工作階段無效或已過期" (session invalid or expired)
+### The page says "Your session expired"
 
-The session token expired (8 hours by default) or hono restarted. Reload the LiteLLM page.
+The session token expired (8 hours by default) or hono restarted. Click **Reload**, or reload the LiteLLM page.

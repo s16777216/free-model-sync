@@ -5,8 +5,9 @@ import { applyRequestSchema } from '../dto/sync.dto.js';
 import type { Logger } from '../ports/logger.port.js';
 import type { StatusService } from '../services/status.service.js';
 import type { JobRequest, SyncJobs } from '../services/sync-jobs.js';
-import { APP_CSS, APP_JS, renderIndexHtml } from './assets.js';
+import { renderIndexHtml } from './assets.js';
 import { SessionTokens, verifySessionClaim, type PluginUser } from './session.js';
+import type { StaticAssets } from './static.js';
 
 export interface PluginOptions {
   /** 與 LiteLLM general_settings.plugins[].name 相同；claim 的金鑰由它推導 */
@@ -26,6 +27,8 @@ export interface PluginServices {
   logger: Logger;
   jobs: Pick<SyncJobs, 'start' | 'status'>;
   status: Pick<StatusService, 'overview'>;
+  /** 打包好的前端（app.js、app.css、字型） */
+  assets: StaticAssets;
 }
 
 type PluginEnv = { Variables: { user: PluginUser } };
@@ -46,9 +49,16 @@ export function createPluginApp(services: PluginServices, options: PluginOptions
   const frameAncestors = options.allowedOrigins.length ? options.allowedOrigins.join(' ') : '*';
   const allowedRoles = new Set(options.allowedRoles);
 
+  const serveAsset = async (c: Context, path: string, cacheControl: string) => {
+    const file = await services.assets.get(path);
+    if (!file) return c.notFound();
+    return c.body(file.body as Uint8Array<ArrayBuffer>, 200, { 'Content-Type': file.contentType, 'Cache-Control': cacheControl });
+  };
+
   const startJob = (c: Context<PluginEnv>, request: JobRequest, dryRun = false) => {
     if (!services.jobs.start(request, { dryRun })) {
-      return c.json({ ok: false, error: `已有工作正在執行（${services.jobs.status().running}）` }, 409);
+      const running = services.jobs.status().running;
+      return c.json({ ok: false, code: 'job_running', running, error: `Another job is running (${running})` }, 409);
     }
     const user = c.get('user');
     services.logger.info('Plugin started job', { request, dryRun, userId: user.userId });
@@ -59,7 +69,7 @@ export function createPluginApp(services: PluginServices, options: PluginOptions
     .use('*', async (c, next) => {
       const header = c.req.header('Authorization') ?? '';
       const user = header.startsWith('Bearer ') ? sessions.verify(header.slice(7)) : null;
-      if (!user) return c.json({ error: '工作階段無效或已過期，請重新整理 LiteLLM 頁面' }, 401);
+      if (!user) return c.json({ code: 'session_invalid', error: 'Session is invalid or expired; reload the LiteLLM page' }, 401);
       c.set('user', user);
       await next();
     })
@@ -89,6 +99,7 @@ export function createPluginApp(services: PluginServices, options: PluginOptions
           "style-src 'self'",
           "connect-src 'self'",
           "img-src 'self' data:",
+          "font-src 'self'",
           "base-uri 'none'",
           "form-action 'none'",
           `frame-ancestors ${frameAncestors}`,
@@ -98,15 +109,17 @@ export function createPluginApp(services: PluginServices, options: PluginOptions
         renderIndexHtml({ title: options.displayName, allowedOrigins: options.allowedOrigins }),
       );
     })
-    .get('/app.js', (c) => c.body(APP_JS, 200, { 'Content-Type': 'text/javascript; charset=utf-8' }))
-    .get('/app.css', (c) => c.body(APP_CSS, 200, { 'Content-Type': 'text/css; charset=utf-8' }))
+    // 前端檔案：app.js / app.css 沒有雜湊，每次確認；assets/ 帶雜湊，可長期快取
+    .get('/app.js', (c) => serveAsset(c, 'app.js', 'no-cache'))
+    .get('/app.css', (c) => serveAsset(c, 'app.css', 'no-cache'))
+    .get('/assets/:file', (c) => serveAsset(c, `assets/${c.req.param('file')}`, 'public, max-age=31536000, immutable'))
     // 給 LiteLLM 側邊欄的描述資料
     .get('/api/plugin-manifest', (c) =>
       c.json({
         name: options.name,
         display_name: options.displayName,
         version: options.version,
-        nav_items: [{ key: 'status', label: '同步狀態', icon: 'activity', path: '/' }],
+        nav_items: [{ key: 'status', label: 'Sync status', icon: 'activity', path: '/' }],
         capabilities: ['status', 'sync'],
       }),
     )
@@ -119,11 +132,16 @@ export function createPluginApp(services: PluginServices, options: PluginOptions
         services.logger.info('Plugin auth rejected', {
           reason: err instanceof Error ? err.message : String(err),
         });
-        return c.json({ error: '無法驗證 LiteLLM 的身分，請重新整理頁面' }, 401);
+        return c.json({ code: 'claim_invalid', error: "Couldn't verify the LiteLLM session claim" }, 401);
       }
       if (!allowedRoles.has(user.userRole)) {
         return c.json(
-          { error: `需要 ${[...allowedRoles].join(' 或 ')} 角色（目前是 ${user.userRole || '未知'}）` },
+          {
+            code: 'role_forbidden',
+            role: user.userRole,
+            allowed: [...allowedRoles],
+            error: `Requires role ${[...allowedRoles].join(' or ')} (signed in as ${user.userRole || 'unknown'})`,
+          },
           403,
         );
       }

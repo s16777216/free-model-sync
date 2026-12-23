@@ -25,7 +25,8 @@ function setup() {
   } as unknown as ApplyService;
   const store = new MemoryStore();
   const logger = { info: vi.fn(), error: vi.fn() };
-  const jobs = new SyncJobs(discovery, apply, store, logger, () => NOW);
+  let ids = 0;
+  const jobs = new SyncJobs(discovery, apply, store, logger, () => NOW, () => `g${++ids}`);
   return { jobs, store, calls, discovery, apply, release: () => releaseDiscover() };
 }
 
@@ -41,9 +42,14 @@ describe('SyncJobs', () => {
     await jobs.waitForIdle();
 
     expect(calls).toEqual(['discover', 'apply:true']);
+    // 同一次觸發共用 groupId，step 依序編號
     expect(store.createRun.mock.calls).toEqual([
-      ['discover', false],
-      ['apply', true],
+      ['discover', false, { request: 'run', groupId: 'g1', step: 1 }],
+      ['apply', true, { request: 'run', groupId: 'g1', step: 2 }],
+    ]);
+    expect(store.runs.map((r) => [r.request, r.groupId, r.step])).toEqual([
+      ['run', 'g1', 1],
+      ['run', 'g1', 2],
     ]);
     expect(store.runs.map((r) => [r.kind, r.status])).toEqual([
       ['discover', 'success'],
@@ -54,7 +60,7 @@ describe('SyncJobs', () => {
   });
 
   it('同一時間只能有一個工作', async () => {
-    const { jobs, release } = setup();
+    const { jobs, store, release } = setup();
     expect(jobs.start('discover')).toBe(true);
     expect(jobs.status().running).toBe('discover');
     expect(jobs.start('apply')).toBe(false);
@@ -65,6 +71,11 @@ describe('SyncJobs', () => {
     expect(jobs.status().running).toBeNull();
     expect(jobs.start('apply')).toBe(true);
     await jobs.waitForIdle();
+    // 單一工作是第 1 步，且每次觸發有新的 groupId
+    expect(store.createRun.mock.calls.map((c) => c[2])).toEqual([
+      { request: 'discover', groupId: 'g1', step: 1 },
+      { request: 'apply', groupId: 'g2', step: 1 },
+    ]);
   });
 
   it('工作拋出錯誤時標為 failed 並寫入 sync_runs', async () => {

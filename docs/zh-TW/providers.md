@@ -8,7 +8,6 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `openrouter` | OpenRouter `/models` | `pricing.prompt` 與 `pricing.completion` 都剛好是 `0` | `openrouter/<id>` | 啟用 |
 | `groq` | LiteLLM 模型清單 | 免費方案可用所有模型 | `groq/<id>` | 啟用 |
-| `opencode` | OpenCode Zen `/models` | 文字輸入與輸出價格都是 `0`，且支援 chat completions | `openai/<id>`，deployment 帶 `api_base` | 停用 |
 | `nvidia` | NVIDIA NIM `/models`，類型與 context 由 models.dev 補 | 開發者方案可用所有模型 | `nvidia_nim/<id>` | 停用 |
 | `gemini` | LiteLLM 模型清單 | 免費方案可用的模型（不在免費方案內的會被健康檢查擋掉） | `gemini/<id>` | 停用 |
 | `mistral` | LiteLLM 模型清單 | 免費（Experiment）方案可用所有模型 | `mistral/<id>` | 停用 |
@@ -21,7 +20,6 @@
 | 供應商 | 來源 |
 | :--- | :--- |
 | OpenRouter | `architecture.input_modalities` / `output_modalities` |
-| OpenCode Zen | 模型支援的 MIME 類型（image、audio、video、PDF） |
 | NVIDIA NIM | models.dev；查不到的當成 `text->text` |
 | Groq、Gemini、Mistral、Cloudflare | LiteLLM 模型清單的 `mode` 與 `supports_vision` 等欄位 |
 
@@ -43,12 +41,10 @@
 每家要在 LiteLLM UI 的 **Credentials** 頁面建立具名憑證，名稱填進 PocketBase 的 `providers.litellm_credential`。
 
 - **Cloudflare**：憑證要帶 `api_base: https://api.cloudflare.com/client/v4/accounts/<帳號 ID>/ai/run/`。
-- **OpenCode Zen**：憑證只需要金鑰。LiteLLM 不會把憑證裡的 `api_base` 套用到 `openai/` 模型（請求會送到 OpenAI 官方），所以同步服務直接在 deployment 上寫 `api_base`（預設 `https://opencode.ai/inference/openai/v1`，可用 `OPENCODE_API_BASE` 修改）。
 
 ## 各家注意事項
 
 - **OpenRouter**：免費模型每天約 50 次請求（儲值滿 10 美元後提高到 1,000 次），LiteLLM 做的健康檢查也算在內。discover 不吃額度，可以常跑；apply 不要太頻繁。
-- **OpenCode Zen**：免費模型主要給 OpenCode 自己的工具使用。透過 API 呼叫很快會回「Free usage limit reached… subscribe to OpenCode Go」，被當成限流而每次 apply 都重試。實測無法穩定使用，建議保持停用。
 - **NVIDIA NIM**：清單是所有公開模型，但不是每個模型都對你的帳號開放；沒開放的會回 404 而成為 unhealthy。部分模型回應很慢，健康檢查可能逾時，會被當成暫時性錯誤而重試。
 - **Gemini**：部分 Pro 模型不在免費方案內，會回 429（沒有配額），每次 apply 都會重試。確定用不了就設成 `blocked`。
 - **Mistral**：免費方案不包含所有模型，不包含的會回 `tier_not_allowed` 而成為 unhealthy。

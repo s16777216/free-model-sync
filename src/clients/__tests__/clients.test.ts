@@ -4,7 +4,6 @@ import { COST_MAP_PROVIDERS, CostMapAdapter, CostMapSource } from '../cost-map.a
 import type { FetchFn } from '../http.js';
 import { LitellmAdminClient, MANAGED_BY } from '../litellm-admin.client.js';
 import { NvidiaNimAdapter } from '../nvidia.adapter.js';
-import { OpenCodeAdapter } from '../opencode.adapter.js';
 import { OpenRouterAdapter } from '../openrouter.adapter.js';
 
 const costMapProvider = (name: string) => COST_MAP_PROVIDERS.find((p) => p.name === name)!;
@@ -153,59 +152,6 @@ describe('CostMapAdapter（其他供應商）', () => {
   });
 });
 
-describe('OpenCodeAdapter', () => {
-  const zenPrice = (input: number, output: number) => ({
-    text: { input: { price: input, cache: { read: 0 } }, output: { price: output } },
-  });
-  const chat = { 'chat-completions': { base_url: 'https://opencode.ai/inference/openai/v1' } };
-
-  it('只收文字價格都為 0 且支援 chat completions 的模型，MIME 類型換成大類', async () => {
-    const fetchFn = mockFetch(
-      jsonResponse({
-        data: [
-          {
-            id: 'nemotron-3.5-lightning-free',
-            type: 'chat',
-            cost: zenPrice(0, 0),
-            modalities: { input: ['text'], output: ['text'] },
-            api: chat,
-            recommended_api: 'chat-completions',
-            limit: { context: 262144 },
-          },
-          {
-            id: 'mimo-free',
-            cost: zenPrice(0, 0),
-            modalities: { input: ['text', 'image/png', 'image/jpeg', 'audio/wav', 'video/mp4', 'application/pdf'], output: ['text'] },
-            api: chat,
-            recommended_api: 'chat-completions',
-          },
-          {
-            id: 'claude-haiku-4-5',
-            cost: zenPrice(1, 5),
-            modalities: { input: ['text'], output: ['text'] },
-            api: { messages: {} },
-            recommended_api: 'messages',
-          },
-          // 免費但只支援 Anthropic messages API，LiteLLM 的 openai/ 呼叫不了
-          { id: 'free-but-messages', cost: zenPrice(0, 0), api: { messages: {} }, recommended_api: 'messages' },
-          // 沒有價格資料：不當成免費
-          { id: 'no-cost', api: chat, recommended_api: 'chat-completions' },
-        ],
-      }),
-    );
-    const adapter = new OpenCodeAdapter('https://zen.test/v1', { fetchFn });
-    expect(summarize(await adapter.listFreeModels())).toEqual([
-      ['nemotron-3.5-lightning-free', 262144, 'text->text'],
-      ['mimo-free', null, 'text+audio+file+image+video->text'],
-    ]);
-    expect(fetchFn.mock.calls[0][0]).toBe('https://zen.test/v1/models');
-    expect(headersOf(fetchFn)).toEqual({});
-    expect(adapter.toLitellmModel('big-pickle')).toBe('openai/big-pickle');
-    // LiteLLM 不會套用憑證裡的 api_base 到 openai/ 模型，所以寫在 deployment 上
-    expect(adapter.litellmParams()).toEqual({ api_base: 'https://opencode.ai/inference/openai/v1' });
-  });
-});
-
 describe('NvidiaNimAdapter', () => {
   const nim = {
     data: [
@@ -328,19 +274,19 @@ describe('LitellmAdminClient', () => {
   it('add 帶上 extraParams（例如 api_base），但不會蓋掉 model 與憑證', async () => {
     const fetchFn = mockFetch(jsonResponse({}));
     await client(fetchFn).add({
-      key: 'big-pickle|openai/big-pickle',
-      provider: 'opencode',
-      modelId: 'big-pickle',
-      modelName: 'big-pickle',
-      litellmModel: 'openai/big-pickle',
-      credentialName: 'OpenCode Console',
-      extraParams: { api_base: 'https://opencode.ai/inference/openai/v1', model: 'evil' },
+      key: 'm|openai/m',
+      provider: 'nvidia',
+      modelId: 'm',
+      modelName: 'm',
+      litellmModel: 'openai/m',
+      credentialName: 'Example',
+      extraParams: { api_base: 'https://example.test/v1', model: 'evil' },
     });
     const body = JSON.parse(String(fetchFn.mock.calls[0][1]?.body));
     expect(body.litellm_params).toMatchObject({
-      model: 'openai/big-pickle',
-      api_base: 'https://opencode.ai/inference/openai/v1',
-      litellm_credential_name: 'OpenCode Console',
+      model: 'openai/m',
+      api_base: 'https://example.test/v1',
+      litellm_credential_name: 'Example',
     });
   });
 

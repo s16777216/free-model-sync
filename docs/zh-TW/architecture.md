@@ -20,7 +20,7 @@ flowchart LR
         APPLY["ApplyService<br/>試探加入 → 健康檢查 → 比對增刪"]
     end
 
-    LIST["公開模型清單<br/>OpenRouter、OpenCode Zen、NVIDIA NIM、models.dev<br/>LiteLLM 模型清單（Groq、Gemini、Mistral、Cloudflare）"]
+    LIST["公開模型清單<br/>OpenRouter、NVIDIA NIM、models.dev<br/>LiteLLM 模型清單（Groq、Gemini、Mistral、Cloudflare）"]
     LLM["LiteLLM Proxy<br/>/model/* /credentials /health"]
 
     ADMIN -->|"Admin UI：調整設定、釘選/封鎖"| DB
@@ -50,7 +50,7 @@ flowchart LR
 
 ### `providers`
 
-供應商設定。migration 已建好 7 家：`openrouter`、`groq` 預設啟用；`opencode`、`nvidia`、`gemini`、`mistral`、`cloudflare` 預設停用。
+供應商設定。migration 已建好 6 家：`openrouter`、`groq` 預設啟用；`nvidia`、`gemini`、`mistral`、`cloudflare` 預設停用。（OpenCode Zen 已移除：它的免費模型只給 OpenCode 自己的工具使用，透過 API 呼叫會被限流。）
 
 | 欄位 | 說明 |
 | :--- | :--- |
@@ -79,3 +79,4 @@ flowchart LR
 - discover 記錄 `newly_listed`、`delisted`。
 - apply 記錄 `added`、`removed`、`rejected`（試探加入後沒通過健康檢查而撤回的）。
 - 兩者都有各供應商摘要（`providers`）與 `errors`。`status` 是 `running`、`success`、`partial`（有錯誤但完成）或 `failed`。
+- `request` 是觸發的動作（`discover`、`apply` 或 `run`）。同一次觸發的紀錄共用 `group_id`，`step` 是順序（`run` 會寫入第 1 步 discover、第 2 步 apply）。加上這些欄位之前的舊紀錄，這幾欄是空的。

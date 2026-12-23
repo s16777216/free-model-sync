@@ -48,7 +48,6 @@ apply 只相信最近的清單。先執行 discover，或直接用 `run`（disco
 | NVIDIA `404` | 模型沒有對你的帳號開放 | 設成 `blocked` |
 | Cloudflare 已棄用、需要同意授權條款、不在免費方案 | 模型本身的限制 | 需要同意條款的先到 Cloudflare 同意；其他設成 `blocked` |
 | Groq 要求接受條款 | 部分模型要先在 Groq Console 接受使用條款 | 到 Groq Console 接受，或設成 `blocked` |
-| OpenCode「Free usage limit reached… subscribe to OpenCode Go」 | 免費模型只給 OpenCode 自己的工具使用 | 停用 `opencode` 供應商 |
 | 沒有存取權限 | 帳號不能用這個模型 | 設成 `blocked` |
 
 unhealthy 的模型每隔 `HEALTHCHECK_INTERVAL_HOURS`（預設 24 小時）會再檢查一次，問題排除後會自動上線。
@@ -69,7 +68,7 @@ unhealthy 的模型每隔 `HEALTHCHECK_INTERVAL_HOURS`（預設 24 小時）會�
 2. `docker compose ps` 的 hono 有沒有 `0.0.0.0:3100->3100/tcp`。
 3. LiteLLM 註冊的 `url` 要是**瀏覽器**連得到的網址。LiteLLM 和瀏覽器不在同一台電腦時，`localhost` 指的是瀏覽器那台。
 
-### 頁面顯示「一直沒有收到 LiteLLM 的登入資訊」
+### 頁面顯示「收不到 LiteLLM 的登入資訊」
 
 LiteLLM 沒有把 session claim 傳進來：
 
@@ -77,7 +76,7 @@ LiteLLM 沒有把 session claim 傳進來：
 - LiteLLM 註冊的 plugin 名稱和 `PLUGIN_NAME` 不同（回 404）。
 - `PLUGIN_ALLOWED_ORIGINS` 沒有包含 LiteLLM UI 的 origin，頁面會忽略傳進來的訊息。
 
-### 頁面顯示「無法驗證 LiteLLM 的身分」
+### 頁面顯示「無法驗證 LiteLLM 的登入身分」
 
 claim 解不開。`PLUGIN_AUTH_KEY` 和 LiteLLM 的金鑰不一致：
 
@@ -93,6 +92,6 @@ claim 解不開。`PLUGIN_AUTH_KEY` 和 LiteLLM 的金鑰不一致：
 
 `PLUGIN_ALLOWED_ORIGINS` 和 LiteLLM UI 的 origin 不一致。origin 是瀏覽器網址列的 `協定://主機:連接埠`，`localhost` 和 `127.0.0.1` 算不同的 origin。
 
-### 頁面顯示「工作階段無效或已過期」
+### 頁面顯示「工作階段已過期」
 
 工作階段 token 過期（預設 8 小時），或 hono 重啟過。重新整理 LiteLLM 頁面即可。

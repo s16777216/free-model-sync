@@ -1,6 +1,7 @@
-import type { ModelStatus, SyncRunRecord, TrackedModel } from '../domain/model.js';
+import { shortModelName } from '../domain/model-name.js';
+import type { JobRequest, ModelStatus, SyncRunRecord, TrackedModel } from '../domain/model.js';
 import type { ModelStore } from '../ports/model-store.port.js';
-import type { JobRequest, SyncJobs } from './sync-jobs.js';
+import type { SyncJobs } from './sync-jobs.js';
 
 export interface ProviderOverview {
   name: string;
@@ -15,7 +16,10 @@ export interface ProviderOverview {
   counts: Record<ModelStatus, number>;
 }
 
-export type ModelOverview = Pick<
+export type ModelOverview = {
+  /** 在 LiteLLM 上的 model_name（含前綴） */
+  name: string;
+} & Pick<
   TrackedModel,
   | 'provider'
   | 'modelId'
@@ -31,6 +35,8 @@ export type ModelOverview = Pick<
 >;
 
 export interface Overview {
+  /** 產生這份資料的時間 */
+  generatedAt: string;
   running: JobRequest | null;
   providers: ProviderOverview[];
   models: ModelOverview[];
@@ -49,6 +55,8 @@ export class StatusService {
   constructor(
     private readonly store: ModelStore,
     private readonly jobs: Pick<SyncJobs, 'status'>,
+    private readonly options: { modelPrefix: string } = { modelPrefix: '' },
+    private readonly clock: () => Date = () => new Date(),
   ) {}
 
   async overview(runLimit = 10): Promise<Overview> {
@@ -59,6 +67,7 @@ export class StatusService {
     ]);
 
     return {
+      generatedAt: this.clock().toISOString(),
       running: this.jobs.status().running,
       providers: providers.map((p) => {
         const own = models.filter((m) => m.provider === p.name);
@@ -76,6 +85,7 @@ export class StatusService {
         };
       }),
       models: models.map((m) => ({
+        name: `${this.options.modelPrefix}${shortModelName(m.modelId)}`,
         provider: m.provider,
         modelId: m.modelId,
         listed: m.listed,

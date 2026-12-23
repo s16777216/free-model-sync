@@ -1,0 +1,135 @@
+import { useRef } from 'hono/jsx/dom';
+import { ChevronRight, CircleAlert, Copy } from 'lucide';
+import type { ProviderOverview, Stats } from './derive.js';
+import { fmtAgo, fmtFull, t } from './i18n.js';
+import { Button, Icon, StatusBadge, copyText, useDismiss, usePosition, type AnchorRef } from './ui.js';
+
+/** 錯誤全文：可選取、可複製；點外面或 Esc 關閉 */
+export function ErrorPopover(p: { anchor: AnchorRef; title: string; text: string; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(ref, p.anchor, p.onClose);
+  usePosition(ref, p.anchor);
+  return (
+    <div class="popover" role="dialog" aria-label={p.title} ref={ref}>
+      <div class="popover-title">{p.title}</div>
+      <pre class="mono">{p.text}</pre>
+      <Button size="xs" icon={Copy} label={t.copy} onClick={() => void copyText(p.text)} />
+    </div>
+  );
+}
+
+export function ProvidersTab(p: {
+  providers: ProviderOverview[];
+  stats: Stats;
+  now: number;
+  /** 各供應商最近一次取得失敗的時間（從工作紀錄推得） */
+  failedAt: Record<string, string>;
+  /** 由橫幅的「查看錯誤」開啟 */
+  errorFor: string | null;
+  setErrorFor: (name: string | null) => void;
+  onOpen: (provider: string) => void;
+}) {
+  const anchors = useRef<Record<string, HTMLElement | null>>({});
+  const open = p.errorFor ? p.providers.find((x) => x.name === p.errorFor) : undefined;
+  return (
+    <div role="tabpanel" id="panel-providers" aria-labelledby="tab-providers">
+      <div class="panel">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>{t.provider}</th>
+                <th>{t.status}</th>
+                <th>{t.credential}</th>
+                <th class="num">{t.active}</th>
+                <th class="num">{t.discovered}</th>
+                <th class="num">{t.unhealthy}</th>
+                <th class="num">{t.removed}</th>
+                <th>{t.lastFetched}</th>
+                <th>
+                  <span class="sr-only">{t.tabModels}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {p.providers.map((pr) => {
+                const failed = !!pr.lastDiscoveryError;
+                return (
+                  <tr class="row-link" onClick={() => p.onOpen(pr.name)}>
+                    <td>
+                      <span class="cell-inline">
+                        <button
+                          type="button"
+                          class="row-button"
+                          onClick={(e: MouseEvent) => {
+                            e.stopPropagation();
+                            p.onOpen(pr.name);
+                          }}
+                        >
+                          {pr.name}
+                        </button>
+                        {failed ? (
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-xs btn-icon text-destructive"
+                            aria-label={`${t.fetchError}: ${pr.name}`}
+                            title={t.fetchError}
+                            aria-expanded={String(p.errorFor === pr.name)}
+                            ref={(el: HTMLElement | null) => {
+                              anchors.current[pr.name] = el;
+                            }}
+                            onClick={(e: MouseEvent) => {
+                              e.stopPropagation();
+                              p.setErrorFor(p.errorFor === pr.name ? null : pr.name);
+                            }}
+                          >
+                            <Icon node={CircleAlert} />
+                          </button>
+                        ) : null}
+                      </span>
+                    </td>
+                    <td>
+                      <StatusBadge status={pr.enabled ? 'enabled' : 'disabled'} label={pr.enabled ? t.enabled : t.disabled} />
+                    </td>
+                    <td>{pr.credentialName}</td>
+                    <td class="num">{pr.counts.active}</td>
+                    <td class="num">{pr.counts.discovered}</td>
+                    <td class="num">{pr.counts.unhealthy}</td>
+                    <td class="num muted">{pr.counts.removed}</td>
+                    <td title={fmtFull(pr.lastDiscoveredAt)}>
+                      {failed ? (
+                        <span class="text-destructive">
+                          {p.failedAt[pr.name] ? t.failedAgo(fmtAgo(p.failedAt[pr.name], p.now)) : t.fetchFailed}
+                        </span>
+                      ) : pr.lastDiscoveredAt ? (
+                        <span class="muted">{fmtAgo(pr.lastDiscoveredAt, p.now)}</span>
+                      ) : (
+                        <span class="muted">{t.notFetched}</span>
+                      )}
+                    </td>
+                    <td class="num">
+                      <span class="muted">
+                        <Icon node={ChevronRight} />
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="footnote">
+        {t.totals(p.stats.active, p.stats.discovered, p.stats.unhealthy, p.stats.removed, p.stats.total)}
+      </p>
+      {open ? (
+        <ErrorPopover
+          anchor={() => anchors.current[open.name] ?? null}
+          title={`${t.fetchError} · ${open.name}`}
+          text={open.lastDiscoveryError}
+          onClose={() => p.setErrorFor(null)}
+        />
+      ) : null}
+    </div>
+  );
+}

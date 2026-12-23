@@ -2,5 +2,5 @@
   "extends": "./tsconfig.json",
   "compilerOptions": { "noEmit": true, "rootDir": "." },
   "include": ["src", "test"],
-  "exclude": ["pocketbase", "dist"]
+  "exclude": ["pocketbase", "dist", "src/plugin/client/**/*.tsx"]
 }

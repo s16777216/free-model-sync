@@ -5,8 +5,10 @@ import type {
   DiscoveryFields,
   HealthFields,
   HealthResult,
+  JobKind,
   ManagedDeployment,
   ProviderConfig,
+  RunMeta,
   SyncReport,
   TrackedModel,
 } from '../../domain/model.js';
@@ -91,7 +93,9 @@ export class MemoryStore implements ModelStore {
       );
     },
   );
-  createRun = vi.fn(async () => `run${this.runs.length + 1}`);
+  createRun = vi.fn(
+    async (_kind: JobKind, _dryRun: boolean, _meta: RunMeta) => `run${this.runs.length + 1}`,
+  );
   finishRun = vi.fn(async (r: SyncReport) => {
     this.runs.push(r);
   });

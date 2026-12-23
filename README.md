@@ -7,7 +7,7 @@ Discovers the LLM models each provider currently offers for free, health-checks 
 - **No provider API keys**: deployments reference LiteLLM named credentials, and health checks run through LiteLLM with those credentials. This service only needs the LiteLLM master key.
 - **Two independent jobs**: "discover the model lists" (discover) and "update LiteLLM" (apply) can run separately or together (run).
 - **Only touches its own models**: models you add to LiteLLM by hand are never modified.
-- **7 providers**: OpenRouter and Groq (enabled by default); OpenCode Zen, NVIDIA NIM, Google AI Studio, Mistral and Cloudflare Workers AI (disabled by default).
+- **6 providers**: OpenRouter and Groq (enabled by default); NVIDIA NIM, Google AI Studio, Mistral and Cloudflare Workers AI (disabled by default).
 - **LiteLLM plugin** (optional): view sync status and trigger syncs from the LiteLLM Admin UI sidebar.
 - **No scheduler in the POC**: every job is triggered manually.
 

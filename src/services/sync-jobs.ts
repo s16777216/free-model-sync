@@ -1,12 +1,12 @@
-import type { JobKind, SyncReport } from '../domain/model.js';
+import { randomUUID } from 'node:crypto';
+import type { JobKind, JobRequest, RunMeta, SyncReport } from '../domain/model.js';
 import type { Logger } from '../ports/logger.port.js';
 import type { ModelStore } from '../ports/model-store.port.js';
 import type { ApplyService } from './apply.service.js';
 import type { DiscoveryService } from './discovery.service.js';
 import { emptyReport, errorMessage } from './report.js';
 
-/** discover：取得模型清單；apply：更新 LiteLLM；run：兩者依序執行 */
-export type JobRequest = JobKind | 'run';
+export type { JobRequest };
 
 export interface JobStatus {
   running: JobRequest | null;
@@ -27,6 +27,7 @@ export class SyncJobs {
     private readonly store: ModelStore,
     private readonly logger: Logger,
     private readonly clock: () => Date = () => new Date(),
+    private readonly newId: () => string = randomUUID,
   ) {}
 
   status(): JobStatus {
@@ -39,9 +40,15 @@ export class SyncJobs {
    */
   start(request: JobRequest, { dryRun = false }: { dryRun?: boolean } = {}): boolean {
     if (this.running) return false;
+    const groupId = this.newId();
     const done = (async () => {
-      if (request === 'discover' || request === 'run') await this.execute('discover', false);
-      if (request === 'apply' || request === 'run') await this.execute('apply', dryRun);
+      let step = 0;
+      if (request === 'discover' || request === 'run') {
+        await this.execute('discover', false, { request, groupId, step: ++step });
+      }
+      if (request === 'apply' || request === 'run') {
+        await this.execute('apply', dryRun, { request, groupId, step: ++step });
+      }
     })().finally(() => {
       this.running = null;
     });
@@ -54,12 +61,12 @@ export class SyncJobs {
     if (this.running) await this.running.done;
   }
 
-  private async execute(kind: JobKind, dryRun: boolean): Promise<SyncReport> {
+  private async execute(kind: JobKind, dryRun: boolean, meta: RunMeta): Promise<SyncReport> {
     const startedAt = this.clock().toISOString();
-    let report = emptyReport('', kind, dryRun, startedAt);
+    let report = emptyReport('', kind, dryRun, startedAt, meta);
 
     try {
-      report = emptyReport(await this.store.createRun(kind, dryRun), kind, dryRun, startedAt);
+      report = emptyReport(await this.store.createRun(kind, dryRun, meta), kind, dryRun, startedAt, meta);
       if (kind === 'discover') await this.discovery.run(report);
       else await this.apply.run(report);
       if (report.errors.length > 0) report.status = 'partial';

@@ -35,6 +35,7 @@
 | `PLUGIN_ALLOWED_ROLES` | `proxy_admin` | 可以使用 plugin 的 LiteLLM 角色，逗號分隔 |
 | `PLUGIN_SESSION_HOURS` | `8` | 工作階段 token 的有效時數 |
 | `PLUGIN_PORT` | `3100` | plugin 頁面對宿主機開放的連接埠 |
+| `PLUGIN_PUBLIC_DIR` | `dist/plugin/public` | 讀取打包好的前端的位置；只有自訂建置目錄時才需要改 |
 
 ## 清單來源
 
@@ -45,8 +46,6 @@
 | `MODEL_COST_MAP_URL` | LiteLLM GitHub 上的 json | LiteLLM 模型清單來源（Groq、Gemini、Mistral、Cloudflare） |
 | `COST_MAP_CACHE_SECONDS` | `300` | LiteLLM 模型清單的快取秒數 |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenRouter 清單來源 |
-| `OPENCODE_ZEN_BASE_URL` | `https://opencode.ai/zen/v1` | OpenCode Zen 清單來源 |
-| `OPENCODE_API_BASE` | `https://opencode.ai/inference/openai/v1` | OpenCode Zen 模型的 `api_base`（寫在 deployment 上） |
 | `NVIDIA_NIM_BASE_URL` | `https://integrate.api.nvidia.com/v1` | NVIDIA NIM 清單來源 |
 | `MODELS_DEV_URL` | `https://models.dev/api.json` | NVIDIA 模型類型的補充資料 |
 

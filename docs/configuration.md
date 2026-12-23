@@ -35,6 +35,7 @@ Environment variables go in `.env` (copied from `.env.example`) and are passed i
 | `PLUGIN_ALLOWED_ROLES` | `proxy_admin` | LiteLLM roles allowed to use the plugin, comma-separated |
 | `PLUGIN_SESSION_HOURS` | `8` | Session token lifetime in hours |
 | `PLUGIN_PORT` | `3100` | Host port for the plugin page |
+| `PLUGIN_PUBLIC_DIR` | `dist/plugin/public` | Where the bundled front end is read from; only change it for a custom build layout |
 
 ## List sources
 
@@ -45,8 +46,6 @@ Normally left alone, unless you want a mirror or a fake server for testing.
 | `MODEL_COST_MAP_URL` | The JSON on LiteLLM's GitHub | Source of the LiteLLM model list (Groq, Gemini, Mistral, Cloudflare) |
 | `COST_MAP_CACHE_SECONDS` | `300` | How long the LiteLLM model list is cached, in seconds |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenRouter list source |
-| `OPENCODE_ZEN_BASE_URL` | `https://opencode.ai/zen/v1` | OpenCode Zen list source |
-| `OPENCODE_API_BASE` | `https://opencode.ai/inference/openai/v1` | `api_base` for OpenCode Zen models (written on the deployment) |
 | `NVIDIA_NIM_BASE_URL` | `https://integrate.api.nvidia.com/v1` | NVIDIA NIM list source |
 | `MODELS_DEV_URL` | `https://models.dev/api.json` | Supplementary modality data for NVIDIA models |
 

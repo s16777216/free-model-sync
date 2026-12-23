@@ -20,7 +20,7 @@ flowchart LR
         APPLY["ApplyService<br/>probe → health check → reconcile"]
     end
 
-    LIST["Public model lists<br/>OpenRouter, OpenCode Zen, NVIDIA NIM, models.dev<br/>LiteLLM model list (Groq, Gemini, Mistral, Cloudflare)"]
+    LIST["Public model lists<br/>OpenRouter, NVIDIA NIM, models.dev<br/>LiteLLM model list (Groq, Gemini, Mistral, Cloudflare)"]
     LLM["LiteLLM Proxy<br/>/model/* /credentials /health"]
 
     ADMIN -->|"Admin UI: settings, pin/block"| DB
@@ -50,7 +50,7 @@ Every API rule is `null`, so only superusers can read or write.
 
 ### `providers`
 
-Provider settings. The migrations seed 7 providers: `openrouter` and `groq` are enabled; `opencode`, `nvidia`, `gemini`, `mistral` and `cloudflare` are disabled.
+Provider settings. The migrations set up 6 providers: `openrouter` and `groq` are enabled; `nvidia`, `gemini`, `mistral` and `cloudflare` are disabled. (OpenCode Zen was removed: its free models are only for OpenCode's own tools and get rate-limited through the API.)
 
 | Field | Description |
 | :--- | :--- |
@@ -79,3 +79,4 @@ One record per job. `kind` is `discover` or `apply` (`run` produces one of each)
 - discover records `newly_listed` and `delisted`.
 - apply records `added`, `removed` and `rejected` (deployments that were probed but failed the health check and were withdrawn).
 - Both record a per-provider summary (`providers`) and `errors`. `status` is `running`, `success`, `partial` (finished with errors) or `failed`.
+- `request` is what was triggered (`discover`, `apply` or `run`). Records from the same trigger share a `group_id`, and `step` is their order (a `run` writes step 1 discover and step 2 apply). Records from before these fields existed have them empty.

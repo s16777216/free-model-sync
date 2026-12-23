@@ -2,7 +2,6 @@ import PocketBase from 'pocketbase';
 import { COST_MAP_PROVIDERS, CostMapAdapter, CostMapSource } from './clients/cost-map.adapter.js';
 import { LitellmAdminClient } from './clients/litellm-admin.client.js';
 import { NvidiaNimAdapter } from './clients/nvidia.adapter.js';
-import { OpenCodeAdapter } from './clients/opencode.adapter.js';
 import { OpenRouterAdapter } from './clients/openrouter.adapter.js';
 import type { Logger } from './ports/logger.port.js';
 import type { ProviderAdapter } from './ports/provider-adapter.port.js';
@@ -50,7 +49,6 @@ function createAdapters(): ProviderAdapter[] {
   );
   return [
     new OpenRouterAdapter(env('OPENROUTER_BASE_URL')),
-    new OpenCodeAdapter(env('OPENCODE_ZEN_BASE_URL'), {}, env('OPENCODE_API_BASE')),
     new NvidiaNimAdapter(env('NVIDIA_NIM_BASE_URL'), env('MODELS_DEV_URL')),
     ...COST_MAP_PROVIDERS.map((p) => new CostMapAdapter(p, costMap)),
   ];
@@ -92,8 +90,9 @@ export function createServices() {
 
   const adapters = createAdapters();
   const discovery = new DiscoveryService(store, adapters);
+  const modelPrefix = process.env.SYNC_MODEL_PREFIX ?? '';
   const apply = new ApplyService(store, litellm, adapters, {
-    modelPrefix: process.env.SYNC_MODEL_PREFIX ?? '',
+    modelPrefix,
     groupName: process.env.SYNC_GROUP_NAME ?? '',
     health: {
       intervalMs: numberEnv('HEALTHCHECK_INTERVAL_HOURS', 24) * 3_600_000,
@@ -102,7 +101,7 @@ export function createServices() {
     discoveryMaxAgeMs: numberEnv('DISCOVERY_MAX_AGE_HOURS', 24) * 3_600_000,
   });
   const jobs = new SyncJobs(discovery, apply, store, logger);
-  const status = new StatusService(store, jobs);
+  const status = new StatusService(store, jobs, { modelPrefix });
 
   // 只暴露抽象/Service，不直接對路由層暴露具體的 PocketBase 實例（符合 DIP）
   return { logger, jobs, status };

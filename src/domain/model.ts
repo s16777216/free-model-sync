@@ -89,6 +89,9 @@ export interface ManagedDeployment {
 
 export type JobKind = 'discover' | 'apply';
 
+/** discover：取得模型清單；apply：更新 LiteLLM；run：兩者依序執行 */
+export type JobRequest = JobKind | 'run';
+
 export interface ProviderSummary {
   /** discover：清單上符合規則的模型數 */
   listed?: number;
@@ -105,10 +108,24 @@ export interface SyncRunRecord extends Omit<SyncReport, 'status' | 'finishedAt'>
   finishedAt: string | null;
 }
 
+/** 一次觸發與它的第幾步；同一次觸發的紀錄共用 groupId */
+export interface RunMeta {
+  request: JobRequest;
+  groupId: string;
+  /** 從 1 開始 */
+  step: number;
+}
+
 export interface SyncReport {
   runId: string;
   kind: JobKind;
   dryRun: boolean;
+  /** 觸發這筆工作的請求；早期紀錄沒有，是 null */
+  request: JobRequest | null;
+  /** 同一次觸發共用；早期紀錄是空字串 */
+  groupId: string;
+  /** 在這次觸發中的第幾步；早期紀錄是 0 */
+  step: number;
   status: 'success' | 'partial' | 'failed';
   startedAt: string;
   finishedAt: string;

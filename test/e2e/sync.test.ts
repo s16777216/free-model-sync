@@ -2,6 +2,7 @@ import { createCipheriv, createHmac, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MANAGED_BY } from '../../src/clients/litellm-admin.client.js';
 import { createPluginApp } from '../../src/plugin/app.js';
+import { memoryAssets } from '../../src/plugin/static.js';
 import { startStack, type TestStack } from '../support/stack.js';
 
 const byName = <T extends { [key: string]: any }>(list: T[], name: string): T => list.find((p) => p.name === name)!;
@@ -62,7 +63,7 @@ describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM'
       .getFullList({ sort: 'name' });
     expect(providers.filter((p) => p.enabled).map((p) => p.name)).toEqual(['groq', 'openrouter']);
     // 新增的供應商預設停用
-    expect(providers.filter((p) => !p.enabled).map((p) => p.name)).toEqual(['cloudflare', 'gemini', 'mistral', 'nvidia', 'opencode']);
+    expect(providers.filter((p) => !p.enabled).map((p) => p.name)).toEqual(['cloudflare', 'gemini', 'mistral', 'nvidia']);
     expect(providers.find((p) => p.name === 'groq')).toMatchObject({
       enabled: true,
       mode: 'auto',
@@ -261,7 +262,7 @@ describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM'
 
   it('LiteLLM plugin：用 session claim 登入，看到 PocketBase 的狀態並觸發 sync', async () => {
     const key = createHmac('sha256', 'e2e-salt').update('free-model-sync').digest();
-    const app = createPluginApp(stack.services, {
+    const app = createPluginApp({ ...stack.services, assets: memoryAssets({}) }, {
       name: 'free-model-sync',
       displayName: 'Free Model Sync',
       version: 'test',
@@ -304,5 +305,18 @@ describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM'
     expect(overview.runs.length).toBe(10);
     const kinds = new Set(overview.runs.map((r: any) => r.kind));
     expect(kinds).toEqual(new Set(['discover', 'apply']));
+    // 分組欄位寫進了 PocketBase：這次觸發是單一步驟的 discover
+    expect(overview.runs[0]).toMatchObject({ request: 'discover', step: 1 });
+    expect(overview.runs[0].groupId).toMatch(/.+/);
+    expect(overview.generatedAt).toEqual(expect.any(String));
+
+    // 完整同步的兩步共用同一個 groupId
+    expect((await app.request('/api/sync/run', { method: 'POST', headers })).status).toBe(202);
+    await stack.services.jobs.waitForIdle();
+    const after = (await (await app.request('/api/overview', { headers })).json()) as any;
+    const [second, first] = after.runs;
+    expect(first).toMatchObject({ kind: 'discover', request: 'run', step: 1 });
+    expect(second).toMatchObject({ kind: 'apply', request: 'run', step: 2, groupId: first.groupId });
+    expect(first.groupId).not.toBe(overview.runs[0].groupId);
   });
 });

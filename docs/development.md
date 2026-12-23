@@ -8,8 +8,12 @@
 npm install
 npm run typecheck
 npm test          # unit and route tests
-npm run dev       # reads .env and watches for changes
+npm run dev       # builds the plugin front end, then runs the server (reads .env, watches for changes)
+npm run dev:client  # in a second terminal: rebuild the front end on change (reload the page to see it)
+npm run build     # front end (dist/plugin/public) + server (dist/)
 ```
+
+The plugin front end (`src/plugin/client/`) uses `hono/jsx/dom` and is bundled with esbuild by `scripts/build-client.mjs` into `dist/plugin/public` (`app.js`, `app.css` and the Inter font). It has its own `tsconfig.client.json` (DOM types); `npm run typecheck` checks it too. Strings live in `src/plugin/client/i18n.ts`: add every new key to both `en` and `zhTW`.
 
 The E2E tests start a real PocketBase plus a fake server that mimics OpenRouter, the LiteLLM public model list and the LiteLLM admin API, so no external service is called. The PocketBase version must match `pocketbase/Dockerfile` (`0.40.6`):
 
@@ -34,7 +38,7 @@ PocketBase's `pb_hooks/sync.pb.js` checks the superuser and forwards the request
 1. Implement a `ProviderAdapter` in `src/clients/`:
    - `listFreeModels()`: return the free models (id, context length, modality). Prefer a list source that needs no key; health checks are always done by LiteLLM.
    - `toLitellmModel(id)`: convert to a LiteLLM `model`, for example `groq/<id>`.
-   - `litellmParams(id)` (optional): extra parameters to write into the deployment's `litellm_params`, such as OpenCode's `api_base`.
+   - `litellmParams(id)` (optional): extra parameters to write into the deployment's `litellm_params`, such as a per-deployment `api_base`.
    - If the list source is the LiteLLM model list, just add an entry to `COST_MAP_PROVIDERS`.
 2. Register it in `createAdapters()` in `src/container.ts`.
 3. Add a new migration (never edit one that has already been applied):
@@ -49,6 +53,7 @@ PocketBase's `pb_hooks/sync.pb.js` checks the superuser and forwards the request
 ```text
 free-model-sync/
 ├── docs/                             # documentation (English); docs/zh-TW/ has the Traditional Chinese version
+├── scripts/build-client.mjs          # bundles the plugin front end
 ├── pocketbase/
 │   ├── pb_hooks/
 │   │   ├── sync.pb.js                # /api/sync/* (superuser only)
@@ -57,7 +62,8 @@ free-model-sync/
 ├── src/
 │   ├── index.ts                      # starts the internal API and the plugin
 │   ├── app.ts                        # internal API: /discover, /apply, /run, /status
-│   ├── plugin/                       # LiteLLM plugin: page, claim verification (Fernet), sessions
+│   ├── plugin/                       # LiteLLM plugin: routes, claim verification (Fernet), sessions, static files
+│   │   └── client/                   # the page (hono/jsx/dom): components, i18n, pure derive/labels helpers
 │   ├── container.ts                  # manual DI and environment variables
 │   ├── domain/                       # domain types, modalities, short-name rules
 │   ├── ports/                        # ProviderAdapter / LitellmAdmin / ModelStore

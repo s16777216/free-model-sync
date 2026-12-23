@@ -3,6 +3,7 @@ import type {
   HealthFields,
   JobKind,
   ProviderConfig,
+  RunMeta,
   SyncReport,
   SyncRunRecord,
   TrackedModel,
@@ -22,7 +23,7 @@ export interface ModelStore {
     providerId: string,
     result: { lastDiscoveredAt?: string; error: string },
   ): Promise<void>;
-  createRun(kind: JobKind, dryRun: boolean): Promise<string>;
+  createRun(kind: JobKind, dryRun: boolean, meta: RunMeta): Promise<string>;
   finishRun(report: SyncReport): Promise<void>;
   /** 最近的工作紀錄，新的在前（包含還在執行中的） */
   listRecentRuns(limit: number): Promise<SyncRunRecord[]>;

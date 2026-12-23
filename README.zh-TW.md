@@ -7,7 +7,7 @@
 - **不需要供應商金鑰**：模型引用 LiteLLM 裡的具名憑證（Credentials），健康檢查也請 LiteLLM 用它的憑證執行。這個服務只需要 LiteLLM 的 master key。
 - **兩個獨立的工作**：「取得模型清單（discover）」和「更新 LiteLLM（apply）」可以分開執行，也可以一起跑（run）。
 - **只動自己建立的模型**：手動加在 LiteLLM 的模型不會被碰到。
-- **7 家供應商**：OpenRouter、Groq（預設啟用），OpenCode Zen、NVIDIA NIM、Google AI Studio、Mistral、Cloudflare Workers AI（預設停用）。
+- **6 家供應商**：OpenRouter、Groq（預設啟用），NVIDIA NIM、Google AI Studio、Mistral、Cloudflare Workers AI（預設停用）。
 - **LiteLLM plugin**（選用）：在 LiteLLM Admin UI 的側邊欄看同步狀態、觸發 sync。
 - **POC 階段沒有排程**，一律手動觸發。
 

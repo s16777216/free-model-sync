@@ -3,7 +3,9 @@ import type {
   DiscoveryFields,
   HealthFields,
   JobKind,
+  JobRequest,
   ProviderConfig,
+  RunMeta,
   SyncReport,
   SyncRunRecord,
   TrackedModel,
@@ -63,6 +65,9 @@ function providerToDomain(r: PbProviderRecord): ProviderConfig {
 interface PbRunRecord {
   id: string;
   kind: JobKind | '';
+  request: JobRequest | '';
+  group_id: string;
+  step: number;
   status: SyncRunRecord['status'];
   dry_run: boolean;
   started: string;
@@ -85,6 +90,9 @@ function runToDomain(r: PbRunRecord): SyncRunRecord {
     // 早期的紀錄沒有 kind，當時只有合併的同步，視為 apply
     kind: r.kind || 'apply',
     dryRun: r.dry_run,
+    request: r.request || null,
+    groupId: r.group_id ?? '',
+    step: r.step ?? 0,
     status: r.status,
     startedAt: r.started,
     finishedAt: r.finished || null,
@@ -201,13 +209,16 @@ export class PocketBaseModelStore implements ModelStore {
     });
   }
 
-  async createRun(kind: JobKind, dryRun: boolean): Promise<string> {
+  async createRun(kind: JobKind, dryRun: boolean, meta: RunMeta): Promise<string> {
     await this.ensureAuth();
     const record = await this.pb.collection('sync_runs').create<{ id: string }>({
       kind,
       status: 'running',
       trigger: 'manual',
       dry_run: dryRun,
+      request: meta.request,
+      group_id: meta.groupId,
+      step: meta.step,
       started: new Date().toISOString(),
     });
     return record.id;

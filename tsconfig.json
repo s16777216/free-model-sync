@@ -10,5 +10,5 @@
     "rootDir": "src"
   },
   "include": ["src"],
-  "exclude": ["pocketbase", "dist", "src/**/__tests__"]
+  "exclude": ["pocketbase", "dist", "src/**/__tests__", "src/plugin/client"]
 }

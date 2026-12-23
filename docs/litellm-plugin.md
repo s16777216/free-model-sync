@@ -4,14 +4,19 @@
 
 Optional: adds a "Free Model Sync" page to the LiteLLM Admin UI sidebar. Requires LiteLLM v1.89.3 or later ([LiteLLM Plugins](https://docs.litellm.ai/docs/proxy/plugins)).
 
-The page shows:
+The page is styled to match the LiteLLM Admin UI (light and dark) and shows:
 
-- Providers: enabled state, named credential, model counts by status, last discovery time and error
-- The 10 most recent jobs (from `sync_runs`); click a row to see the full lists of additions, removals and withdrawals
-- A models table you can filter by provider and status, or search by model id and error message
-- Buttons: discover, dry-run update, update LiteLLM, full sync (the two that change LiteLLM ask for confirmation first)
+- Four summary cards: active models, providers (with fetch errors), unhealthy models and the last sync. Each card opens the matching tab or job.
+- **Providers**: enabled state, named credential, model counts by status, and when the list was last fetched. A failed fetch shows the error.
+- **Models**: search by name, model id or error; filter by provider and status; sort by context length. Click an error to read or copy it in full.
+- **Jobs**: the 10 most recent jobs (from `sync_runs`). The two steps of a full sync are labelled "step 1 of 2" and "step 2 of 2". Click a row to see what was added, removed or rolled back.
+- Actions:
+  - **Preview changes**: a dry-run apply.
+  - **Sync now**: a full sync, which asks for confirmation first.
+  - The ⋯ menu: **Fetch lists only**, **Apply current lists…** (asks for confirmation) and the language.
+  - While a job runs, a banner shows its progress. When it finishes, a notification shows the result.
 
-The page itself is in Traditional Chinese.
+The page is in English or Traditional Chinese. It follows the browser language, and you can switch it in the ⋯ menu; the choice is saved in the browser.
 
 ## How it works
 
@@ -54,13 +59,16 @@ If something goes wrong, see [Troubleshooting](troubleshooting.md#litellm-plugin
 | Route | Auth | Description |
 | :--- | :--- | :--- |
 | `GET /` | None | The page itself (shows no data until signed in) |
+| `GET /app.js`, `/app.css`, `/assets/*` | None | The bundled front end (built into `dist/plugin/public`) |
 | `GET /api/plugin-manifest` | None | Name, version and sidebar items |
 | `POST /api/plugin-auth` `{"session_claim": "..."}` | Session claim | Exchange the claim for a session token |
 | `GET /api/overview` | Session token | Providers, models and the 10 most recent jobs |
 | `POST /api/sync/discover`, `/api/sync/apply`, `/api/sync/run` | Session token | Trigger a job; same parameters as the [API](api.md) |
 | `GET /health` | None | Liveness check |
 
-The session token signing key is generated randomly at startup, so old tokens stop working after hono restarts. Reload the LiteLLM page to sign in again.
+The session token signing key is generated randomly at startup, so old tokens stop working after hono restarts. The page then asks you to reload the LiteLLM page to sign in again.
+
+Errors carry a `code` the page uses to show the right message: `claim_invalid` and `session_invalid` (401), `role_forbidden` (403, with `role` and `allowed`) and `job_running` (409, with the running job).
 
 ## Related settings
 
