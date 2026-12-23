@@ -63,10 +63,20 @@ curl http://localhost:8091/api/sync/status -H "Authorization: <token>"
   "last": {
     "discover": { "status": "success", "newlyListed": [], "delisted": [], "providers": {}, "errors": [] },
     "apply": { "status": "success", "added": [], "removed": [], "rejected": [], "providers": {}, "errors": [] }
+  },
+  "schedule": {
+    "enabled": true,
+    "cron": "0 4 * * *",
+    "timezone": "Asia/Taipei",
+    "nextRunAt": "2026-12-23T20:00:00.000Z",
+    "lastTrigger": null,
+    "error": "",
+    "updatedAt": "2026-12-23T08:00:00.000Z",
+    "updatedBy": "admin"
   }
 }
 ```
 
-`last` 只保存在記憶體裡，服務重啟後會清空；完整歷史看 `sync_runs`，或 plugin 頁面的「最近的工作」。
+`schedule` 是自動同步的狀態：關閉或設定無效時 `nextRunAt` 是 null；`lastTrigger` 表示上一次排程時間到時有沒有啟動工作（`started: false` 表示因為已有工作在跑而略過）；`error` 說明設定為什麼無效。`last` 只保存在記憶體裡，服務重啟後會清空；完整歷史看 `sync_runs`，或 plugin 頁面的「最近的工作」。
 
 LiteLLM plugin 也能觸發相同的工作，路由見 [LiteLLM plugin](litellm-plugin.md#路由)。

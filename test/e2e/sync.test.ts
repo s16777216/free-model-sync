@@ -57,7 +57,7 @@ describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM'
     if (stack) await stack.stop();
   });
 
-  it('migration 建立 collection 並預設 openrouter 與 groq；POC 不註冊任何 cron', async () => {
+  it('migration 建立 collection 並預設 openrouter 與 groq；不在 PocketBase 註冊 cron（排程在 hono）', async () => {
     const providers = await stack.superuserPb
       .collection('providers')
       .getFullList({ sort: 'name' });
@@ -82,6 +82,11 @@ describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM'
     });
     const crons = (await res.json()) as { id: string }[];
     expect(crons.map((c) => c.id)).not.toContain('free-model-sync');
+
+    // 排程設定只有一筆，預設關閉
+    const schedules = await stack.superuserPb.collection('sync_schedule').getFullList();
+    expect(schedules).toHaveLength(1);
+    expect(schedules[0]).toMatchObject({ enabled: false, cron: '0 4 * * *', timezone: 'UTC', updated_by: '' });
   });
 
   it('未登入或非 superuser 無法呼叫', async () => {
@@ -367,5 +372,69 @@ describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM'
     expect((await app.request('/api/sync/run', { method: 'POST', headers })).status).toBe(202);
     await stack.services.jobs.waitForIdle();
     expect(groqDeployments().length).toBeGreaterThan(0);
+  });
+
+  it('排程同步：plugin 修改設定寫進 PocketBase，排程觸發的工作記為 cron', async () => {
+    const key = createHmac('sha256', 'e2e-salt').update('free-model-sync').digest();
+    const app = createPluginApp({ ...stack.services, assets: memoryAssets({}) }, {
+      name: 'free-model-sync',
+      displayName: 'Free Model Sync',
+      version: 'test',
+      authKey: key,
+      allowedOrigins: [],
+      allowedRoles: ['proxy_admin'],
+      sessionTtlSeconds: 60,
+    });
+    const claim = litellmClaim(key, {
+      plugin: 'free-model-sync',
+      user_id: 'admin',
+      user_role: 'proxy_admin',
+      exp: Math.floor(Date.now() / 1000) + 30,
+    });
+    const login = await app.request('/api/plugin-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_claim: claim }),
+    });
+    const { token } = (await login.json()) as { token: string };
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    const { scheduler } = stack.services;
+    await scheduler.start();
+    try {
+      const tooOften = await app.request('/api/schedule', {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ enabled: true, cron: '*/5 * * * *', timezone: 'UTC' }),
+      });
+      expect(tooOften.status).toBe(422);
+      expect(await tooOften.json()).toMatchObject({ code: 'schedule_invalid', field: 'cron', reason: 'too_frequent' });
+
+      const saved = await app.request('/api/schedule', {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ enabled: true, cron: '30 6 * * *', timezone: 'Asia/Taipei' }),
+      });
+      expect(saved.status).toBe(200);
+      const record = await stack.superuserPb.collection('sync_schedule').getFirstListItem('');
+      expect(record).toMatchObject({ enabled: true, cron: '30 6 * * *', timezone: 'Asia/Taipei', updated_by: 'admin' });
+
+      const overview = (await (await app.request('/api/overview', { headers })).json()) as any;
+      expect(overview.schedule).toMatchObject({ enabled: true, cron: '30 6 * * *', error: '' });
+      // 06:30 台北時間 = 22:30 UTC
+      expect(new Date(overview.schedule.nextRunAt).getUTCHours()).toBe(22);
+      expect(new Date(overview.schedule.nextRunAt).getUTCMinutes()).toBe(30);
+
+      // 排程觸發時呼叫的就是這個：兩筆 sync_runs 都記為 cron
+      expect(stack.services.jobs.start('run', { trigger: 'cron' })).toBe(true);
+      await stack.services.jobs.waitForIdle();
+      const runs = await stack.superuserPb.collection('sync_runs').getList(1, 2, { sort: '-started,-created' });
+      expect(runs.items.map((r) => [r.kind, r.trigger])).toEqual([
+        ['apply', 'cron'],
+        ['discover', 'cron'],
+      ]);
+      expect((await stack.services.status.overview()).runs[0].trigger).toBe('cron');
+    } finally {
+      scheduler.stop();
+    }
   });
 });

@@ -10,8 +10,8 @@
 - **兩個獨立的工作**：「取得模型清單（discover）」和「更新 LiteLLM（apply）」可以分開執行，也可以一起跑（run）。
 - **只動自己建立的模型**：手動加在 LiteLLM 的模型不會被碰到。
 - **6 家供應商**：OpenRouter、Groq（預設啟用），NVIDIA NIM、Google AI Studio、Mistral、Cloudflare Workers AI（預設停用）。
-- **LiteLLM plugin**（選用）：在 LiteLLM Admin UI 的側邊欄看同步狀態、觸發 sync、啟用或停用供應商、選擇具名憑證。
-- **POC 階段沒有排程**，一律手動觸發。
+- **LiteLLM plugin**（選用）：在 LiteLLM Admin UI 的側邊欄看同步狀態、觸發 sync、設定自動同步、啟用或停用供應商、選擇具名憑證。
+- **自動同步**（預設關閉）：依 cron 排程執行完整同步，可以在 plugin 頁面或 PocketBase Admin UI 設定。
 
 ![LiteLLM Admin UI 裡的 plugin 頁面：各供應商的狀態、具名憑證與模型數量](docs/images/plugin-providers.png)
 
@@ -71,7 +71,7 @@ curl -X POST http://localhost:8091/api/sync/apply -H "Authorization: <token>" \
 curl -X POST http://localhost:8091/api/sync/apply -H "Authorization: <token>" \
   -H 'Content-Type: application/json' -d '{}'
 
-# 之後定期：discover + apply 一起跑
+# 之後：discover + apply 一起跑（或在 plugin 頁面開啟自動同步）
 curl -X POST http://localhost:8091/api/sync/run -H "Authorization: <token>" \
   -H 'Content-Type: application/json' -d '{}'
 ```

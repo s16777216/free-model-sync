@@ -33,7 +33,7 @@ In the following cases apply neither adds nor removes the provider's models (the
 
 This way a temporary provider outage does not wipe out all of its models.
 
-> **Note**: when a model becomes paid, it is removed from LiteLLM only after the next **discover + apply**. The POC has no scheduler, so remember to run `run` regularly.
+> **Note**: when a model becomes paid, it is removed from LiteLLM only after the next **discover + apply**. Turn on auto sync on the plugin page, or run `run` regularly yourself.
 
 ### Temporary errors
 
@@ -76,3 +76,14 @@ Matching uses "supports at least" semantics: **the model's outputs must equal th
 - `text->text` already covers every model that accepts text and outputs only text (vision models included). To collect only vision models, keep just `["text+image->text"]`.
 - An allowlist containing `"*"` disables modality filtering; an empty value falls back to the default; an invalid format makes that provider's discover fail with an error.
 - See [Providers](providers.md) for where each provider's modality data comes from.
+
+## Auto sync
+
+When auto sync is on, hono starts a full sync (`run`, for real, not a dry run) at each time in the cron schedule:
+
+- If another job is still running at that moment, this run is skipped; the next one is not moved earlier.
+- Runs missed while hono is down are not made up.
+- It can run at most once an hour: a full sync takes several minutes, and health checks use the providers' free quota.
+- The records it writes have `trigger = cron`, and the plugin's Jobs tab marks them **Scheduled**.
+
+Change it on the plugin page (**Auto sync** button) or in the PocketBase Admin UI (`sync_schedule`); see [Architecture](architecture.md#sync_schedule).

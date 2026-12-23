@@ -97,3 +97,13 @@ The user signed in to LiteLLM isn't a `proxy_admin`. Sign in as an admin, or add
 ### The page says "Your session expired"
 
 The session token expired (8 hours by default) or hono restarted. Click **Reload**, or reload the LiteLLM page.
+
+### The Auto sync button says "Auto sync: check settings"
+
+The setting in `sync_schedule` is invalid (usually after editing it in the PocketBase Admin UI), or hono couldn't read it. Hover over the button to see why, then open it and save a valid schedule. Scheduled syncs don't run until it's fixed.
+
+### A scheduled sync didn't run
+
+- It is skipped if another job is still running at that time; the Jobs tab then shows no **Scheduled** job for that time, and `GET /api/sync/status` shows `lastTrigger.started: false`.
+- Runs missed while hono was down are not made up.
+- Check that the time zone is the one you meant; the dialog shows the next run times in that time zone.

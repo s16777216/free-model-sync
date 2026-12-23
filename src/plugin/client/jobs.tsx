@@ -55,6 +55,7 @@ export function JobsTab(p: { runs: SyncRunRecord[]; onOpen: (runId: string) => v
                             {jobName(r)}
                           </button>
                           {r.dryRun ? <Tag>{t.dryRun}</Tag> : null}
+                          {r.trigger === 'cron' ? <Tag>{t.scheduledTag}</Tag> : null}
                         </span>
                         {step ? <span class="cell-sub">{step}</span> : null}
                       </span>
@@ -162,6 +163,7 @@ export function JobSheet(p: { record: SyncRunRecord; onClose: () => void; onMode
             <div class="sheet-meta">
               <StatusBadge status={r.status} label={t.statusLabel[r.status]} />
               {r.dryRun ? <Tag>{t.dryRun}</Tag> : null}
+              {r.trigger === 'cron' ? <Tag>{t.scheduledTag}</Tag> : null}
               <span>{t.sheetMeta(fmtDuration(durationMs(r.startedAt, r.finishedAt)), step)}</span>
             </div>
           </div>

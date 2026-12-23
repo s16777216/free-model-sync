@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { JobKind, JobRequest, RunMeta, SyncReport } from '../domain/model.js';
+import type { JobKind, JobRequest, JobTrigger, RunMeta, SyncReport } from '../domain/model.js';
 import type { Logger } from '../ports/logger.port.js';
 import type { ModelStore } from '../ports/model-store.port.js';
 import type { ApplyService } from './apply.service.js';
@@ -36,18 +36,21 @@ export class SyncJobs {
 
   /**
    * 在背景啟動；已有工作在跑時回傳 false。
-   * dryRun 只影響 apply；discover 只寫 PocketBase，一律照常執行。
+   * dryRun 只影響 apply；discover 只寫 PocketBase，一律照常執行。trigger 只記在 sync_runs 上。
    */
-  start(request: JobRequest, { dryRun = false }: { dryRun?: boolean } = {}): boolean {
+  start(
+    request: JobRequest,
+    { dryRun = false, trigger = 'manual' }: { dryRun?: boolean; trigger?: JobTrigger } = {},
+  ): boolean {
     if (this.running) return false;
     const groupId = this.newId();
     const done = (async () => {
       let step = 0;
       if (request === 'discover' || request === 'run') {
-        await this.execute('discover', false, { request, groupId, step: ++step });
+        await this.execute('discover', false, { request, trigger, groupId, step: ++step });
       }
       if (request === 'apply' || request === 'run') {
-        await this.execute('apply', dryRun, { request, groupId, step: ++step });
+        await this.execute('apply', dryRun, { request, trigger, groupId, step: ++step });
       }
     })().finally(() => {
       this.running = null;

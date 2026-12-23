@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'hono/jsx/dom';
 import { onClaim } from './claim.js';
-import { ApiError, authenticate, clearToken, describeError, getOverview, setCredential, setProviderEnabled, startJob, type JobAction } from './api.js';
+import { ApiError, authenticate, clearToken, describeError, getOverview, setCredential, setProviderEnabled, setSchedule, startJob, type JobAction } from './api.js';
 import {
   computeStats,
   groupRuns,
@@ -11,9 +11,11 @@ import {
   type Overview,
 } from './derive.js';
 import { ConfirmApply, ConfirmDisable, ConfirmRun, CredentialDialog } from './dialogs.js';
+import { problemText, ScheduleDialog, type ScheduleSaveError } from './schedule.js';
+import type { ScheduleProblem, ScheduleSettings } from '../../domain/schedule.js';
 import { AuthScreen, FirstLoadFailed, FirstRun, Skeleton, Toasts, type AuthState, type ToastItem } from './feedback.js';
 import { Header } from './header.js';
-import { fmtAgo, getLang, saveLang, setLang, t, type Lang } from './i18n.js';
+import { fmtAgo, fmtInZone, getLang, saveLang, setLang, t, type Lang } from './i18n.js';
 import { JobSheet, JobsTab } from './jobs.js';
 import { finishedToast } from './labels.js';
 import { ModelsTab } from './models.js';
@@ -48,6 +50,7 @@ export function App() {
   const [confirm, setConfirm] = useState<'run' | 'apply' | null>(null);
   const [errorFor, setErrorFor] = useState<string | null>(null);
   const [credentialFor, setCredentialFor] = useState<string | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [disableFor, setDisableFor] = useState<string | null>(null);
   const [toggling, setToggling] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -192,6 +195,33 @@ export function App() {
     return null;
   };
 
+  /** 成功回傳 null；失敗回傳原因，顯示在對話框裡 */
+  const saveSchedule = async (settings: ScheduleSettings): Promise<ScheduleSaveError | null> => {
+    let saved;
+    try {
+      saved = (await setSchedule(settings)).schedule;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearToken();
+        setAuth({ kind: 'expired' });
+        return null;
+      }
+      if (err instanceof ApiError && err.code === 'schedule_invalid') {
+        const problem = err.body as unknown as ScheduleProblem;
+        return { field: problem.field, message: problemText(problem) };
+      }
+      return { message: t.scheduleSaveFailed(err instanceof ApiError && err.status !== 0 ? err.message : describeError(err)) };
+    }
+    setScheduleOpen(false);
+    pushToast({
+      title: t.scheduleSaved,
+      description: saved.enabled && saved.nextRunAt ? t.scheduleSavedOn(fmtInZone(saved.nextRunAt, saved.timezone)) : t.scheduleSavedOff,
+      tone: 'success',
+    });
+    void load();
+    return null;
+  };
+
   const toggleProvider = async (provider: string, enabled: boolean) => {
     setDisableFor(null);
     setToggling(provider);
@@ -262,6 +292,9 @@ export function App() {
         onFetch={() => void start({ request: 'discover' })}
         onApply={() => setConfirm('apply')}
         onLang={changeLang}
+        schedule={data.schedule}
+        now={now}
+        onSchedule={() => setScheduleOpen(true)}
       />
 
       {data.running ? (
@@ -372,6 +405,9 @@ export function App() {
           onConfirm={() => void toggleProvider(disableProvider.name, false)}
           onCancel={() => setDisableFor(null)}
         />
+      ) : null}
+      {scheduleOpen && data.schedule ? (
+        <ScheduleDialog schedule={data.schedule} onSave={saveSchedule} onCancel={() => setScheduleOpen(false)} />
       ) : null}
       {credentialProvider ? (
         <CredentialDialog

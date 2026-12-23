@@ -10,8 +10,8 @@ Discovers the LLM models each provider currently offers for free, health-checks 
 - **Two independent jobs**: "discover the model lists" (discover) and "update LiteLLM" (apply) can run separately or together (run).
 - **Only touches its own models**: models you add to LiteLLM by hand are never modified.
 - **6 providers**: OpenRouter and Groq (enabled by default); NVIDIA NIM, Google AI Studio, Mistral and Cloudflare Workers AI (disabled by default).
-- **LiteLLM plugin** (optional): view sync status, trigger syncs, enable or disable providers and pick their named credentials from the LiteLLM Admin UI sidebar.
-- **No scheduler in the POC**: every job is triggered manually.
+- **LiteLLM plugin** (optional): view sync status, trigger syncs, set up auto sync, enable or disable providers and pick their named credentials from the LiteLLM Admin UI sidebar.
+- **Auto sync** (off by default): run a full sync on a cron schedule, set from the plugin page or the PocketBase Admin UI.
 
 ![The plugin page inside the LiteLLM Admin UI: providers with their status, credentials and model counts](docs/images/plugin-providers.png)
 
@@ -71,7 +71,7 @@ curl -X POST http://localhost:8091/api/sync/apply -H "Authorization: <token>" \
 curl -X POST http://localhost:8091/api/sync/apply -H "Authorization: <token>" \
   -H 'Content-Type: application/json' -d '{}'
 
-# Afterwards, run discover + apply together periodically
+# Afterwards, run discover + apply together (or turn on auto sync on the plugin page)
 curl -X POST http://localhost:8091/api/sync/run -H "Authorization: <token>" \
   -H 'Content-Type: application/json' -d '{}'
 ```

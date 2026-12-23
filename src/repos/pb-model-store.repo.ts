@@ -4,6 +4,7 @@ import type {
   HealthFields,
   JobKind,
   JobRequest,
+  JobTrigger,
   ProviderConfig,
   RunMeta,
   SyncReport,
@@ -11,7 +12,26 @@ import type {
   TrackedModel,
 } from '../domain/model.js';
 import type { ModelStore } from '../ports/model-store.port.js';
+import type { ScheduleStore, StoredSchedule } from '../ports/schedule-store.port.js';
+import { DEFAULT_SCHEDULE, type ScheduleSettings } from '../domain/schedule.js';
 import { DEFAULT_ALLOWED_MODALITIES } from '../domain/modality.js';
+
+interface PbScheduleRecord {
+  id: string;
+  enabled: boolean;
+  cron: string;
+  timezone: string;
+  updated_by: string;
+  updated: string;
+}
+
+const scheduleToDomain = (r: PbScheduleRecord): StoredSchedule => ({
+  enabled: r.enabled,
+  cron: r.cron,
+  timezone: r.timezone,
+  updatedAt: r.updated || null,
+  updatedBy: r.updated_by ?? '',
+});
 
 // PocketBase 原始資料表結構（僅限 Repo 內部使用，不向外洩漏）
 interface PbProviderRecord {
@@ -66,6 +86,7 @@ interface PbRunRecord {
   id: string;
   kind: JobKind | '';
   request: JobRequest | '';
+  trigger: JobTrigger | '';
   group_id: string;
   step: number;
   status: SyncRunRecord['status'];
@@ -91,6 +112,7 @@ function runToDomain(r: PbRunRecord): SyncRunRecord {
     kind: r.kind || 'apply',
     dryRun: r.dry_run,
     request: r.request || null,
+    trigger: r.trigger || 'manual',
     groupId: r.group_id ?? '',
     step: r.step ?? 0,
     status: r.status,
@@ -151,7 +173,7 @@ const healthToRecord = (f: HealthFields) => ({
   last_error: f.lastError.slice(0, 2000),
 });
 
-export class PocketBaseModelStore implements ModelStore {
+export class PocketBaseModelStore implements ModelStore, ScheduleStore {
   constructor(
     private readonly pb: PocketBase,
     private readonly ensureAuth: () => Promise<void>,
@@ -224,7 +246,7 @@ export class PocketBaseModelStore implements ModelStore {
     const record = await this.pb.collection('sync_runs').create<{ id: string }>({
       kind,
       status: 'running',
-      trigger: 'manual',
+      trigger: meta.trigger,
       dry_run: dryRun,
       request: meta.request,
       group_id: meta.groupId,
@@ -255,5 +277,28 @@ export class PocketBaseModelStore implements ModelStore {
       .collection('sync_runs')
       .getList<PbRunRecord>(1, limit, { sort: '-started,-created', skipTotal: true });
     return page.items.map(runToDomain);
+  }
+
+  async getSchedule(): Promise<StoredSchedule> {
+    return scheduleToDomain(await this.scheduleRecord());
+  }
+
+  async saveSchedule(settings: ScheduleSettings, userId: string): Promise<StoredSchedule> {
+    const current = await this.scheduleRecord();
+    const record = await this.pb.collection('sync_schedule').update<PbScheduleRecord>(current.id, {
+      enabled: settings.enabled,
+      cron: settings.cron,
+      timezone: settings.timezone,
+      updated_by: userId,
+    });
+    return scheduleToDomain(record);
+  }
+
+  /** sync_schedule 只有一筆；被刪掉時重建預設值（關閉） */
+  private async scheduleRecord(): Promise<PbScheduleRecord> {
+    await this.ensureAuth();
+    const page = await this.pb.collection('sync_schedule').getList<PbScheduleRecord>(1, 1, { sort: 'created', skipTotal: true });
+    if (page.items[0]) return page.items[0];
+    return this.pb.collection('sync_schedule').create<PbScheduleRecord>({ ...DEFAULT_SCHEDULE, updated_by: '' });
   }
 }

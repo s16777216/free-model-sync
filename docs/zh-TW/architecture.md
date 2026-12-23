@@ -15,7 +15,7 @@ flowchart LR
 
     subgraph HONO["Hono"]
         INTERNAL["內部 API（內網 :3000）<br/>只給 PocketBase 呼叫"]
-        PLUGIN["LiteLLM plugin（:3100）<br/>狀態頁面、觸發 sync"]
+        PLUGIN["LiteLLM plugin（:3100）<br/>狀態頁面、觸發 sync、自動同步設定"]
         DISC["DiscoveryService<br/>取得模型清單"]
         APPLY["ApplyService<br/>試探加入 → 健康檢查 → 比對增刪"]
     end
@@ -42,7 +42,7 @@ flowchart LR
 - **不需要供應商金鑰**：deployment 引用 LiteLLM 的具名憑證（Credentials），健康檢查也請 LiteLLM 用它的憑證執行。這個服務只需要 LiteLLM 的 master key。
 - **只動自己建立的模型**：寫進 LiteLLM 的 deployment 都帶 `model_info.managed_by: free-model-sync`，同步時只增刪有這個標記的。
 - **兩個入口分開監聽**：內部 API（`:3000`）只在 Docker 內網，用 `X-Webhook-Secret` 驗證；plugin（`:3100`）對瀏覽器開放，用 LiteLLM 的 session claim 換工作階段 token。見 [LiteLLM plugin](litellm-plugin.md)。
-- **POC 階段沒有排程**：一律手動觸發（API 或 plugin 頁面）。
+- **自動同步在 hono 裡執行**：開啟時，hono 依 `sync_schedule` 裡的 cron 排程執行完整同步（`run`），不會註冊成 PocketBase 的 cron。也可以照常從 API 或 plugin 頁面手動觸發。
 
 ## PocketBase collections
 
@@ -80,3 +80,17 @@ flowchart LR
 - apply 記錄 `added`、`removed`、`rejected`（試探加入後沒通過健康檢查而撤回的）。
 - 兩者都有各供應商摘要（`providers`）與 `errors`。`status` 是 `running`、`success`、`partial`（有錯誤但完成）或 `failed`。
 - `request` 是觸發的動作（`discover`、`apply` 或 `run`）。同一次觸發的紀錄共用 `group_id`，`step` 是順序（`run` 會寫入第 1 步 discover、第 2 步 apply）。加上這些欄位之前的舊紀錄，這幾欄是空的。
+- `trigger` 是 `manual`（API 或 plugin 頁面）或 `cron`（自動同步）。
+
+### `sync_schedule`
+
+自動同步的設定：只有一筆紀錄，由 migration 建立，預設關閉。
+
+| 欄位 | 說明 |
+| :--- | :--- |
+| `enabled` | 是否執行自動同步 |
+| `cron` | 5 個欄位的 cron 運算式（分 時 日 月 星期），例如 `0 4 * * *`。最多每小時執行一次 |
+| `timezone` | 解讀運算式用的 IANA 時區，例如 `Asia/Taipei` |
+| `updated_by` | 最後在 plugin 頁面修改的 LiteLLM 使用者 id（在 Admin UI 修改時是空的） |
+
+hono 至少每分鐘讀一次這筆紀錄，所以在 Admin UI 修改，一分鐘內就會生效。值無效時自動同步會停止，plugin 頁面會說明原因。

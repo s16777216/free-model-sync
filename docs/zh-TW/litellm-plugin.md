@@ -13,10 +13,11 @@
   - 下次同步時生效：LiteLLM 上既有的模型會先移除，再用新憑證重新加入並重新做健康檢查。
   - 狀態欄的開關可以啟用或停用供應商。停用會先確認，因為下次同步會從 LiteLLM 移除它的所有模型（模型紀錄和設定會保留）。啟用後請執行完整同步，取得它的清單並加入模型。
 - **模型**：搜尋名稱、模型 id 或錯誤；依供應商、狀態篩選；依 context 長度排序。點錯誤可以看完整內容或複製。
-- **工作紀錄**：最近 10 筆工作（來自 `sync_runs`）。完整同步的兩步會標成「第 1／2 步」「第 2／2 步」。點一列看新增、刪除、撤回了哪些。
+- **工作紀錄**：最近 10 筆工作（來自 `sync_runs`）。完整同步的兩步會標成「第 1／2 步」「第 2／2 步」，自動同步觸發的工作會標上**排程**。點一列看新增、刪除、撤回了哪些。
 - 動作：
   - **預覽變更**：試跑 apply。
   - **立即同步**：完整同步，會先確認。
+  - **自動同步**：按鈕會顯示下一次排程同步的時間，或顯示已關閉。點開對話框可以開關自動同步、選擇頻率或輸入 cron 運算式、選擇時區；輸入時會即時檢查運算式並預覽接下來的執行時間。排程同步怎麼執行見[同步規則](sync-rules.md#自動同步)。
   - ⋯ 選單：**只取得清單**、**套用目前清單…**（會先確認）和語言。
   - 工作執行中會有橫幅顯示進度，結束時跳出通知說明結果。
 
@@ -66,9 +67,11 @@ plugin 和內部 API 分開監聽：內部 API（`:3000`）仍然只給 PocketBa
 | `GET /app.js`、`/app.css`、`/assets/*` | 不需要 | 打包好的前端（建置在 `dist/plugin/public`） |
 | `GET /api/plugin-manifest` | 不需要 | 名稱、版本與側邊欄項目 |
 | `POST /api/plugin-auth` `{"session_claim": "..."}` | session claim | 換發工作階段 token |
-| `GET /api/overview` | 工作階段 token | 供應商、模型與最近 10 筆工作紀錄 |
+| `GET /api/overview` | 工作階段 token | 供應商、模型、最近 10 筆工作紀錄與自動同步狀態 |
 | `POST /api/sync/discover`、`/api/sync/apply`、`/api/sync/run` | 工作階段 token | 觸發工作，參數同 [API](api.md) |
 | `PUT /api/providers/:name/enabled` `{"enabled": true}` | 工作階段 token | 啟用或停用供應商，下次同步時生效 |
+| `PUT /api/schedule` `{"enabled": true, "cron": "0 4 * * *", "timezone": "Asia/Taipei"}` | 工作階段 token | 修改自動同步，立即生效，回傳新的狀態（含 `nextRunAt`） |
+| `POST /api/schedule/preview` `{"cron": "...", "timezone": "..."}` | 工作階段 token | 檢查運算式並回傳接下來的執行時間，不會儲存（一律回 200，`ok` 表示是否有效） |
 | `PUT /api/providers/:name/credential` `{"credentialName": "..."}` | 工作階段 token | 讓這家供應商改用另一個 LiteLLM 已有的具名憑證（只改名稱） |
 | `GET /health` | 不需要 | 存活檢查 |
 

@@ -44,8 +44,8 @@ describe('SyncJobs', () => {
     expect(calls).toEqual(['discover', 'apply:true']);
     // 同一次觸發共用 groupId，step 依序編號
     expect(store.createRun.mock.calls).toEqual([
-      ['discover', false, { request: 'run', groupId: 'g1', step: 1 }],
-      ['apply', true, { request: 'run', groupId: 'g1', step: 2 }],
+      ['discover', false, { request: 'run', trigger: 'manual', groupId: 'g1', step: 1 }],
+      ['apply', true, { request: 'run', trigger: 'manual', groupId: 'g1', step: 2 }],
     ]);
     expect(store.runs.map((r) => [r.request, r.groupId, r.step])).toEqual([
       ['run', 'g1', 1],
@@ -73,9 +73,19 @@ describe('SyncJobs', () => {
     await jobs.waitForIdle();
     // 單一工作是第 1 步，且每次觸發有新的 groupId
     expect(store.createRun.mock.calls.map((c) => c[2])).toEqual([
-      { request: 'discover', groupId: 'g1', step: 1 },
-      { request: 'apply', groupId: 'g2', step: 1 },
+      { request: 'discover', trigger: 'manual', groupId: 'g1', step: 1 },
+      { request: 'apply', trigger: 'manual', groupId: 'g2', step: 1 },
     ]);
+  });
+
+  it('排程觸發的工作在每筆紀錄記為 cron', async () => {
+    const { jobs, store, release } = setup();
+    expect(jobs.start('run', { trigger: 'cron' })).toBe(true);
+    await tick();
+    release();
+    await jobs.waitForIdle();
+    expect(store.createRun.mock.calls.map((c) => c[2].trigger)).toEqual(['cron', 'cron']);
+    expect(store.runs.map((r) => r.trigger)).toEqual(['cron', 'cron']);
   });
 
   it('工作拋出錯誤時標為 failed 並寫入 sync_runs', async () => {

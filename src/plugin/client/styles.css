@@ -193,6 +193,10 @@ tbody tr.row-link:hover, tbody tr.row-link:focus-within { background: color-mix(
 }
 .switch[aria-checked="true"] .switch-thumb { transform: translateX(14px); }
 
+.switch-row { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; }
+.plain-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.page-actions { flex-wrap: wrap; justify-content: flex-end; }
+
 /* ── 表單 ── */
 .input {
   height: 36px; padding: 0 12px; border-radius: var(--radius-md); border: 1px solid var(--input);
@@ -241,7 +245,7 @@ tbody tr.row-link:hover, tbody tr.row-link:focus-within { background: color-mix(
 .dialog p { margin: 0; color: var(--muted-foreground); }
 .dialog-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .callout { padding: 12px 14px; border-radius: var(--radius-lg); background: var(--muted); }
-.callout-title { font-size: 12px; font-weight: 600; color: var(--muted-foreground); margin-bottom: 4px; }
+.callout-title { display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--muted-foreground); margin-bottom: 4px; }
 .callout-warning { background: color-mix(in oklch, var(--warning) 10%, var(--background)); border: 1px solid color-mix(in oklch, var(--warning) 35%, transparent); color: color-mix(in oklch, var(--warning) 75%, var(--foreground)); }
 .callout-warning .callout-title { color: inherit; display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .callout ul { margin: 6px 0 0; padding-left: 24px; }

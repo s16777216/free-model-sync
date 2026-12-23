@@ -15,7 +15,7 @@ flowchart LR
 
     subgraph HONO["Hono"]
         INTERNAL["Internal API (private :3000)<br/>called by PocketBase only"]
-        PLUGIN["LiteLLM plugin (:3100)<br/>status page, sync triggers"]
+        PLUGIN["LiteLLM plugin (:3100)<br/>status page, sync triggers, auto sync settings"]
         DISC["DiscoveryService<br/>discover model lists"]
         APPLY["ApplyService<br/>probe → health check → reconcile"]
     end
@@ -42,7 +42,7 @@ flowchart LR
 - **No provider API keys**: deployments reference LiteLLM named credentials, and health checks run through LiteLLM with those credentials. This service only needs the LiteLLM master key.
 - **Only touches its own models**: every deployment written to LiteLLM carries `model_info.managed_by: free-model-sync`, and syncing only adds or removes deployments with that tag.
 - **Two entry points on separate ports**: the internal API (`:3000`) stays on the Docker network and is authenticated with `X-Webhook-Secret`. The plugin (`:3100`) is open to the browser and exchanges a LiteLLM session claim for a session token. See [LiteLLM plugin](litellm-plugin.md).
-- **No scheduler in the POC**: every job is triggered manually, from the API or the plugin page.
+- **Auto sync runs inside hono**: when it is on, hono starts a full sync (`run`) on the cron schedule stored in `sync_schedule`. Nothing is registered as a PocketBase cron. Jobs can still be triggered manually from the API or the plugin page.
 
 ## PocketBase collections
 
@@ -80,3 +80,17 @@ One record per job. `kind` is `discover` or `apply` (`run` produces one of each)
 - apply records `added`, `removed` and `rejected` (deployments that were probed but failed the health check and were withdrawn).
 - Both record a per-provider summary (`providers`) and `errors`. `status` is `running`, `success`, `partial` (finished with errors) or `failed`.
 - `request` is what was triggered (`discover`, `apply` or `run`). Records from the same trigger share a `group_id`, and `step` is their order (a `run` writes step 1 discover and step 2 apply). Records from before these fields existed have them empty.
+- `trigger` is `manual` (the API or the plugin page) or `cron` (auto sync).
+
+### `sync_schedule`
+
+Auto sync settings: a single record, created by the migration with auto sync off.
+
+| Field | Description |
+| :--- | :--- |
+| `enabled` | Whether auto sync runs |
+| `cron` | 5-field cron expression (minute hour day month weekday), for example `0 4 * * *`. It may run at most once an hour |
+| `timezone` | IANA time zone the expression is read in, for example `Asia/Taipei` |
+| `updated_by` | LiteLLM user id of the last change made on the plugin page (empty when changed in the Admin UI) |
+
+hono reads this record at least once a minute, so a change made in the Admin UI takes effect within a minute. An invalid value stops auto sync, and the plugin page says why.

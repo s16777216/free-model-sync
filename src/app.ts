@@ -56,7 +56,10 @@ export function createApp(
     .post('/run', zValidator('json', applyRequestSchema), (c) =>
       startJob(c, 'run', c.req.valid('json').dryRun),
     )
-    .get('/status', (c) => c.json(c.get('services').jobs.status()));
+    .get('/status', (c) => {
+      const { jobs, scheduler } = c.get('services');
+      return c.json({ ...jobs.status(), schedule: scheduler.state() });
+    });
 
   return app;
 }

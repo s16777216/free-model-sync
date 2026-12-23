@@ -110,9 +110,13 @@ export interface SyncRunRecord extends Omit<SyncReport, 'status' | 'finishedAt'>
   finishedAt: string | null;
 }
 
+/** 工作是手動觸發（API、plugin）還是排程觸發 */
+export type JobTrigger = 'manual' | 'cron';
+
 /** 一次觸發與它的第幾步；同一次觸發的紀錄共用 groupId */
 export interface RunMeta {
   request: JobRequest;
+  trigger: JobTrigger;
   groupId: string;
   /** 從 1 開始 */
   step: number;
@@ -124,6 +128,7 @@ export interface SyncReport {
   dryRun: boolean;
   /** 觸發這筆工作的請求；早期紀錄沒有，是 null */
   request: JobRequest | null;
+  trigger: JobTrigger;
   /** 同一次觸發共用；早期紀錄是空字串 */
   groupId: string;
   /** 在這次觸發中的第幾步；早期紀錄是 0 */

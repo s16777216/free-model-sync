@@ -24,6 +24,7 @@ function run(partial: Partial<SyncRunRecord>): SyncRunRecord {
     runId: 'r',
     kind: 'apply',
     dryRun: false,
+    trigger: 'manual',
     request: null,
     groupId: '',
     step: 0,
@@ -114,6 +115,7 @@ describe('derive', () => {
   const data: Overview = {
     generatedAt: '2026-12-22T08:12:00.000Z',
     running: null,
+    schedule: null,
     providers: [
       provider({ name: 'groq' }),
       provider({ name: 'nvidia', lastDiscoveryError: 'boom' }),
