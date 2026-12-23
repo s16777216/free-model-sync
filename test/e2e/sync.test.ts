@@ -348,5 +348,24 @@ describe('E2E: PocketBase -> sync.pb.js -> Hono -> (假) 模型清單 / LiteLLM'
     const swapped = (await (await app.request('/api/overview', { headers })).json()) as any;
     expect(byName(swapped.providers, 'groq')).toMatchObject({ credentialName: 'groq-new', credentialFound: true });
     expect(swapped.credentials.names).toEqual(['groq', 'groq-new']);
+
+    // 停用供應商：下一次 apply 把它在 LiteLLM 上的模型全部移除；重新啟用後再同步會回來
+    const setEnabled = (enabled: unknown) =>
+      app.request('/api/providers/groq/enabled', {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      });
+    expect((await setEnabled('no')).status).toBe(400);
+    expect((await setEnabled(false)).status).toBe(200);
+    expect((await stack.superuserPb.collection('providers').getFirstListItem('name="groq"')).enabled).toBe(false);
+    expect((await app.request('/api/sync/apply', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}' })).status).toBe(202);
+    await stack.services.jobs.waitForIdle();
+    expect(groqDeployments()).toEqual([]);
+
+    expect((await setEnabled(true)).status).toBe(200);
+    expect((await app.request('/api/sync/run', { method: 'POST', headers })).status).toBe(202);
+    await stack.services.jobs.waitForIdle();
+    expect(groqDeployments().length).toBeGreaterThan(0);
   });
 });

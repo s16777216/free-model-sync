@@ -84,6 +84,10 @@ export class MemoryStore implements ModelStore {
     this.providers = this.providers.map((p) => (p.id === providerId ? { ...p, credentialName } : p));
   });
 
+  updateProviderEnabled = vi.fn(async (providerId: string, enabled: boolean) => {
+    this.providers = this.providers.map((p) => (p.id === providerId ? { ...p, enabled } : p));
+  });
+
   updateProviderDiscovery = vi.fn(
     async (providerId: string, result: { lastDiscoveredAt?: string; error: string }) => {
       this.providers = this.providers.map((p) =>

@@ -2,7 +2,7 @@ import { useRef } from 'hono/jsx/dom';
 import { ChevronRight, CircleAlert, Copy, Pencil } from 'lucide';
 import type { ProviderOverview, Stats } from './derive.js';
 import { fmtAgo, fmtFull, t } from './i18n.js';
-import { Button, Icon, StatusBadge, copyText, useDismiss, usePosition, type AnchorRef } from './ui.js';
+import { Button, Icon, Switch, copyText, useDismiss, usePosition, type AnchorRef } from './ui.js';
 
 /** 錯誤全文：可選取、可複製；點外面或 Esc 關閉 */
 export function ErrorPopover(p: { anchor: AnchorRef; title: string; text: string; onClose: () => void }) {
@@ -30,6 +30,10 @@ export function ProvidersTab(p: {
   onOpen: (provider: string) => void;
   /** 開啟「選擇具名憑證」對話框 */
   onCredential: (provider: string) => void;
+  /** 切換啟用狀態；停用會先確認 */
+  onToggle: (provider: string, enabled: boolean) => void;
+  /** 正在送出變更的供應商 */
+  busy: string | null;
 }) {
   const anchors = useRef<Record<string, HTMLElement | null>>({});
   const open = p.errorFor ? p.providers.find((x) => x.name === p.errorFor) : undefined;
@@ -91,7 +95,17 @@ export function ProvidersTab(p: {
                       </span>
                     </td>
                     <td>
-                      <StatusBadge status={pr.enabled ? 'enabled' : 'disabled'} label={pr.enabled ? t.enabled : t.disabled} />
+                      <span class="cell-inline">
+                        <Switch
+                          checked={pr.enabled}
+                          label={t.toggleProvider(pr.name)}
+                          disabled={p.busy === pr.name}
+                          onChange={(next) => p.onToggle(pr.name, next)}
+                        />
+                        <span class={pr.enabled ? 'small' : 'small muted'} aria-hidden="true">
+                          {pr.enabled ? t.enabled : t.disabled}
+                        </span>
+                      </span>
                     </td>
                     <td>
                       <span class="cell-inline">

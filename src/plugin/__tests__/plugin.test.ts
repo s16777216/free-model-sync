@@ -160,6 +160,13 @@ describe('plugin app', () => {
               : { ok: true as const, provider, credentialName },
         ),
       },
+      providerSettings: {
+        setEnabled: vi.fn(async (provider: string, enabled: boolean) =>
+          provider === 'nope'
+            ? { ok: false as const, code: 'provider_not_found' as const, error: 'Unknown provider: nope' }
+            : { ok: true as const, provider, enabled },
+        ),
+      },
       assets: memoryAssets({ 'app.js': 'console.log(1)', 'app.css': 'body{}', 'assets/inter-latin-ABC123.woff2': 'font' }),
     } satisfies PluginServices;
     return { services, app: createPluginApp(services, options) };
@@ -302,5 +309,25 @@ describe('plugin app', () => {
     expect(missing.status).toBe(422);
     expect(await missing.json()).toMatchObject({ code: 'credential_not_found' });
     expect((await put('groq', { credentialName: '' }, token)).status).toBe(400);
+  });
+
+  it('啟用／停用供應商：需要登入，enabled 必須是布林值', async () => {
+    const { app, services } = setup();
+    const put = (provider: string, body: unknown, token?: string) =>
+      app.request(`/api/providers/${provider}/enabled`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      });
+    expect((await put('groq', { enabled: false })).status).toBe(401);
+
+    const token = await login(app);
+    const ok = await put('groq', { enabled: false }, token);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ ok: true, provider: 'groq', enabled: false });
+    expect(services.providerSettings.setEnabled).toHaveBeenCalledWith('groq', false, 'admin');
+
+    expect((await put('nope', { enabled: true }, token)).status).toBe(404);
+    expect((await put('groq', { enabled: 'yes' }, token)).status).toBe(400);
   });
 });

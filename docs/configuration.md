@@ -61,4 +61,4 @@ Normally left alone, unless you want a mirror or a fake server for testing.
 
 ## Provider settings
 
-Provider enablement, filters, modality allowlists and credential names are not environment variables. They are set in the `providers` collection in the PocketBase Admin UI; see [Architecture](architecture.md#providers).
+Provider enablement, filters, modality allowlists and credential names are not environment variables. They are set in the `providers` collection in the PocketBase Admin UI (enablement and the credential can also be changed on the plugin page); see [Architecture](architecture.md#providers).

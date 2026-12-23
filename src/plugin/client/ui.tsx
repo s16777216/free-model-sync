@@ -93,6 +93,26 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
   );
 }
 
+/** 開關（shadcn Switch）：按鈕本身就是 role="switch"，aria-checked 表示狀態 */
+export function Switch(p: { checked: boolean; label: string; disabled?: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      class="switch"
+      aria-checked={p.checked ? 'true' : 'false'}
+      aria-label={p.label}
+      disabled={p.disabled}
+      onClick={(e: MouseEvent) => {
+        e.stopPropagation();
+        p.onChange(!p.checked);
+      }}
+    >
+      <span class="switch-thumb" aria-hidden="true" />
+    </button>
+  );
+}
+
 export function Tag({ children }: { children: Child }) {
   return <span class="badge badge-muted">{children}</span>;
 }

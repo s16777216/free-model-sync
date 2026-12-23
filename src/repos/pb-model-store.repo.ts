@@ -214,6 +214,11 @@ export class PocketBaseModelStore implements ModelStore {
     await this.pb.collection('providers').update(providerId, { litellm_credential: credentialName });
   }
 
+  async updateProviderEnabled(providerId: string, enabled: boolean): Promise<void> {
+    await this.ensureAuth();
+    await this.pb.collection('providers').update(providerId, { enabled });
+  }
+
   async createRun(kind: JobKind, dryRun: boolean, meta: RunMeta): Promise<string> {
     await this.ensureAuth();
     const record = await this.pb.collection('sync_runs').create<{ id: string }>({

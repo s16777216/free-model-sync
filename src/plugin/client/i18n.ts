@@ -212,6 +212,20 @@ const en = {
       : "They're skipped on sync until you choose existing credentials.",
   chooseCredential: 'Choose credential',
   viewProviders: 'View providers',
+  // 啟用／停用
+  toggleProvider: (provider: string) => `Enable ${provider}`,
+  confirmDisableTitle: (provider: string) => `Disable ${provider}?`,
+  confirmDisableModels: (n: number): string =>
+    n === 0
+      ? 'It has no active models in LiteLLM right now.'
+      : `The next sync removes its ${n} active ${n === 1 ? 'model' : 'models'} from LiteLLM.`,
+  confirmDisableRest: "Its model list won't be fetched anymore. Model records and settings are kept, and you can enable it again anytime.",
+  disable: 'Disable',
+  providerDisabled: (provider: string) => `${provider} disabled`,
+  providerDisabledHint: 'The next sync removes its models from LiteLLM.',
+  providerEnabled: (provider: string) => `${provider} enabled`,
+  providerEnabledHint: 'Run a full sync to fetch its list and add its models.',
+  toggleFailed: (detail: string) => `Couldn't change the provider: ${detail}`,
 };
 
 export type Messages = typeof en;
@@ -398,6 +412,16 @@ const zhTW: Messages = {
     n === 1 ? '選擇一個存在的憑證之前，同步時會跳過它。' : '選擇存在的憑證之前，同步時會跳過它們。',
   chooseCredential: '選擇憑證',
   viewProviders: '查看供應商',
+  toggleProvider: (provider) => `啟用 ${provider}`,
+  confirmDisableTitle: (provider) => `要停用 ${provider} 嗎？`,
+  confirmDisableModels: (n) => (n === 0 ? '它目前在 LiteLLM 上沒有上線的模型。' : `下次同步時會從 LiteLLM 移除它的 ${n} 個上線模型。`),
+  confirmDisableRest: '之後不再取得它的模型清單。模型紀錄和設定都會保留，隨時可以重新啟用。',
+  disable: '停用',
+  providerDisabled: (provider) => `已停用 ${provider}`,
+  providerDisabledHint: '下次同步時會從 LiteLLM 移除它的模型。',
+  providerEnabled: (provider) => `已啟用 ${provider}`,
+  providerEnabledHint: '執行完整同步，取得它的清單並加入模型。',
+  toggleFailed: (detail) => `無法變更供應商：${detail}`,
 };
 
 const DICTS: Record<Lang, Messages> = { en, 'zh-TW': zhTW };

@@ -11,6 +11,7 @@ The page is styled to match the LiteLLM Admin UI (light and dark) and shows:
   - The credential column shows whether LiteLLM has that named credential. A banner appears when an enabled provider's credential is missing, because apply skips that provider.
   - The pencil button picks a different credential from the ones LiteLLM already has. Only the **name** is written to PocketBase (`providers.litellm_credential`). API keys never pass through this service; create or rotate them on LiteLLM's **Credentials** page.
   - The change takes effect on the next sync: models already in LiteLLM are removed and re-added with the new credential, then health-checked again.
+  - The switch in the status column enables or disables the provider. Disabling asks for confirmation, because the next sync removes all of its models from LiteLLM (their records and settings are kept). After enabling, run a full sync to fetch its list and add its models.
 - **Models**: search by name, model id or error; filter by provider and status; sort by context length. Click an error to read or copy it in full.
 - **Jobs**: the 10 most recent jobs (from `sync_runs`). The two steps of a full sync are labelled "step 1 of 2" and "step 2 of 2". Click a row to see what was added, removed or rolled back.
 - Actions:
@@ -67,6 +68,7 @@ If something goes wrong, see [Troubleshooting](troubleshooting.md#litellm-plugin
 | `POST /api/plugin-auth` `{"session_claim": "..."}` | Session claim | Exchange the claim for a session token |
 | `GET /api/overview` | Session token | Providers, models and the 10 most recent jobs |
 | `POST /api/sync/discover`, `/api/sync/apply`, `/api/sync/run` | Session token | Trigger a job; same parameters as the [API](api.md) |
+| `PUT /api/providers/:name/enabled` `{"enabled": true}` | Session token | Enable or disable the provider; takes effect on the next sync |
 | `PUT /api/providers/:name/credential` `{"credentialName": "..."}` | Session token | Use another existing LiteLLM named credential for this provider (name only) |
 | `GET /health` | None | Liveness check |
 

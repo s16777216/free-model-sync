@@ -95,6 +95,22 @@ export function ConfirmApply(p: {
   );
 }
 
+/** 停用會讓下一次同步移除它的所有模型，所以先確認 */
+export function ConfirmDisable(p: { provider: ProviderOverview; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <AlertDialog
+      id="confirm-disable"
+      title={t.confirmDisableTitle(p.provider.name)}
+      confirm={t.disable}
+      onConfirm={p.onConfirm}
+      onCancel={p.onCancel}
+    >
+      <p>{t.confirmDisableModels(p.provider.counts.active)}</p>
+      <p>{t.confirmDisableRest}</p>
+    </AlertDialog>
+  );
+}
+
 /** 選擇供應商要用的 LiteLLM 具名憑證；只改名稱，金鑰在 LiteLLM 管理 */
 export function CredentialDialog(p: {
   provider: ProviderOverview;

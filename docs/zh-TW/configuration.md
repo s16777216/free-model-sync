@@ -61,4 +61,4 @@
 
 ## 供應商設定
 
-供應商的啟用、過濾規則、模型類型白名單與具名憑證名稱不在環境變數裡，而是在 PocketBase Admin UI 的 `providers` 表設定，見[架構](architecture.md#providers)。
+供應商的啟用、過濾規則、模型類型白名單與具名憑證名稱不在環境變數裡，而是在 PocketBase Admin UI 的 `providers` 表設定（啟用狀態和具名憑證也可以在 plugin 頁面修改），見[架構](architecture.md#providers)。

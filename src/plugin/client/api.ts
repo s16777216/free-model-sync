@@ -82,6 +82,12 @@ export const setCredential = (provider: string, credentialName: string) =>
     { credentialName },
   );
 
+/** 啟用或停用供應商；下一次同步才生效 */
+export const setProviderEnabled = (provider: string, enabled: boolean) =>
+  request<{ ok: true; provider: string; enabled: boolean }>('PUT', `providers/${encodeURIComponent(provider)}/enabled`, {
+    enabled,
+  });
+
 /** HTTP 狀態碼與原因，給「無法更新」橫幅用 */
 export function describeError(err: unknown): string {
   if (err instanceof ApiError) {

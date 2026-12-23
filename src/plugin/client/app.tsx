@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'hono/jsx/dom';
 import { onClaim } from './claim.js';
-import { ApiError, authenticate, clearToken, describeError, getOverview, setCredential, startJob, type JobAction } from './api.js';
+import { ApiError, authenticate, clearToken, describeError, getOverview, setCredential, setProviderEnabled, startJob, type JobAction } from './api.js';
 import {
   computeStats,
   groupRuns,
@@ -10,7 +10,7 @@ import {
   type ModelQuery,
   type Overview,
 } from './derive.js';
-import { ConfirmApply, ConfirmRun, CredentialDialog } from './dialogs.js';
+import { ConfirmApply, ConfirmDisable, ConfirmRun, CredentialDialog } from './dialogs.js';
 import { AuthScreen, FirstLoadFailed, FirstRun, Skeleton, Toasts, type AuthState, type ToastItem } from './feedback.js';
 import { Header } from './header.js';
 import { fmtAgo, getLang, saveLang, setLang, t, type Lang } from './i18n.js';
@@ -48,6 +48,8 @@ export function App() {
   const [confirm, setConfirm] = useState<'run' | 'apply' | null>(null);
   const [errorFor, setErrorFor] = useState<string | null>(null);
   const [credentialFor, setCredentialFor] = useState<string | null>(null);
+  const [disableFor, setDisableFor] = useState<string | null>(null);
+  const [toggling, setToggling] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [now, setNow] = useState(Date.now());
   const [announce, setAnnounce] = useState('');
@@ -190,6 +192,29 @@ export function App() {
     return null;
   };
 
+  const toggleProvider = async (provider: string, enabled: boolean) => {
+    setDisableFor(null);
+    setToggling(provider);
+    try {
+      await setProviderEnabled(provider, enabled);
+      pushToast(
+        enabled
+          ? { title: t.providerEnabled(provider), description: t.providerEnabledHint, tone: 'success' }
+          : { title: t.providerDisabled(provider), description: t.providerDisabledHint, tone: 'success' },
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearToken();
+        setAuth({ kind: 'expired' });
+        return;
+      }
+      pushToast({ title: t.toggleFailed(describeError(err)), description: '', tone: 'destructive' });
+    } finally {
+      setToggling(null);
+    }
+    void load();
+  };
+
   const changeLang = (next: Lang) => {
     setLang(next);
     saveLang(next);
@@ -222,6 +247,7 @@ export function App() {
   const listAge = fmtAgo(stats.lastFetchedAt, now);
   const firstRun = !stats.hasList && data.models.length === 0;
   const credentialMissing = data.providers.filter((p) => p.enabled && p.credentialFound === false);
+  const disableProvider = disableFor ? data.providers.find((p) => p.name === disableFor) ?? null : null;
   const credentialProvider = credentialFor ? data.providers.find((p) => p.name === credentialFor) ?? null : null;
   const latestProblem = latest && !data.running && (latest.status === 'failed' || latest.status === 'partial') ? latest : null;
 
@@ -309,6 +335,8 @@ export function App() {
                 setErrorFor={setErrorFor}
                 onOpen={(provider) => goModels({ provider })}
                 onCredential={setCredentialFor}
+                busy={toggling}
+                onToggle={(provider, enabled) => (enabled ? void toggleProvider(provider, true) : setDisableFor(provider))}
               />
             ) : tab === 'models' ? (
               <ModelsTab
@@ -337,6 +365,13 @@ export function App() {
 
       {sheetRecord ? (
         <JobSheet record={sheetRecord} onClose={() => setSheetRun(null)} onModel={(name) => goModels({ search: name })} />
+      ) : null}
+      {disableProvider ? (
+        <ConfirmDisable
+          provider={disableProvider}
+          onConfirm={() => void toggleProvider(disableProvider.name, false)}
+          onCancel={() => setDisableFor(null)}
+        />
       ) : null}
       {credentialProvider ? (
         <CredentialDialog

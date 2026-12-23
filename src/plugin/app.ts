@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { applyRequestSchema } from '../dto/sync.dto.js';
 import type { Logger } from '../ports/logger.port.js';
 import type { CredentialsService } from '../services/credentials.service.js';
+import type { ProviderSettingsService } from '../services/provider-settings.service.js';
 import type { StatusService } from '../services/status.service.js';
 import type { JobRequest, SyncJobs } from '../services/sync-jobs.js';
 import { renderIndexHtml } from './assets.js';
@@ -30,6 +31,8 @@ export interface PluginServices {
   status: Pick<StatusService, 'overview'>;
   /** 供應商改用哪個 LiteLLM 具名憑證（只寫名稱，不碰金鑰） */
   credentials: Pick<CredentialsService, 'setProviderCredential'>;
+  /** 啟用／停用供應商 */
+  providerSettings: Pick<ProviderSettingsService, 'setEnabled'>;
   /** 打包好的前端（app.js、app.css、字型） */
   assets: StaticAssets;
 }
@@ -38,6 +41,7 @@ type PluginEnv = { Variables: { user: PluginUser } };
 
 const authRequestSchema = z.object({ session_claim: z.string().min(1).max(4096) });
 const credentialRequestSchema = z.object({ credentialName: z.string().trim().min(1).max(200) });
+const enabledRequestSchema = z.object({ enabled: z.boolean() });
 const SET_CREDENTIAL_STATUS = { provider_not_found: 404, credential_not_found: 422, litellm_unavailable: 502 } as const;
 
 /**
@@ -93,6 +97,15 @@ export function createPluginApp(services: PluginServices, options: PluginOptions
         c.get('user').userId,
       );
       if (!result.ok) return c.json(result, SET_CREDENTIAL_STATUS[result.code]);
+      return c.json(result);
+    })
+    .put('/providers/:name/enabled', zValidator('json', enabledRequestSchema), async (c) => {
+      const result = await services.providerSettings.setEnabled(
+        c.req.param('name'),
+        c.req.valid('json').enabled,
+        c.get('user').userId,
+      );
+      if (!result.ok) return c.json(result, 404);
       return c.json(result);
     });
 

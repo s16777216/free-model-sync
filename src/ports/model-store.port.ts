@@ -25,6 +25,8 @@ export interface ModelStore {
   ): Promise<void>;
   /** 改用另一個 LiteLLM 具名憑證（plugin 頁面用） */
   updateProviderCredential(providerId: string, credentialName: string): Promise<void>;
+  /** 啟用或停用供應商（plugin 頁面用） */
+  updateProviderEnabled(providerId: string, enabled: boolean): Promise<void>;
   createRun(kind: JobKind, dryRun: boolean, meta: RunMeta): Promise<string>;
   finishRun(report: SyncReport): Promise<void>;
   /** 最近的工作紀錄，新的在前（包含還在執行中的） */

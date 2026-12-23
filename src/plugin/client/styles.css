@@ -179,6 +179,20 @@ tbody tr.row-link:hover, tbody tr.row-link:focus-within { background: color-mix(
 .th-sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .footnote { margin: 8px 2px 0; font-size: 12px; color: var(--muted-foreground); }
 
+/* ── 開關 ── */
+.switch {
+  position: relative; display: inline-flex; flex: none; align-items: center; width: 32px; height: 18px; padding: 0;
+  border-radius: 999px; border: 1px solid transparent; background: var(--input); cursor: pointer; transition: background .15s;
+}
+.switch[aria-checked="true"] { background: var(--primary); }
+.switch:disabled { opacity: .5; cursor: not-allowed; }
+.switch:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }
+.switch-thumb {
+  width: 16px; height: 16px; border-radius: 50%; background: var(--background); box-shadow: var(--shadow-xs);
+  transform: translateX(0); transition: transform .15s;
+}
+.switch[aria-checked="true"] .switch-thumb { transform: translateX(14px); }
+
 /* ── 表單 ── */
 .input {
   height: 36px; padding: 0 12px; border-radius: var(--radius-md); border: 1px solid var(--input);

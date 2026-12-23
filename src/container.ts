@@ -9,6 +9,7 @@ import { PocketBaseModelStore } from './repos/pb-model-store.repo.js';
 import { ApplyService } from './services/apply.service.js';
 import { DiscoveryService } from './services/discovery.service.js';
 import { CredentialsService } from './services/credentials.service.js';
+import { ProviderSettingsService } from './services/provider-settings.service.js';
 import { StatusService } from './services/status.service.js';
 import { SyncJobs } from './services/sync-jobs.js';
 
@@ -103,10 +104,11 @@ export function createServices() {
   });
   const jobs = new SyncJobs(discovery, apply, store, logger);
   const credentials = new CredentialsService(store, litellm, logger);
+  const providerSettings = new ProviderSettingsService(store, logger);
   const status = new StatusService(store, jobs, { modelPrefix, credentials });
 
   // 只暴露抽象/Service，不直接對路由層暴露具體的 PocketBase 實例（符合 DIP）
-  return { logger, jobs, status, credentials };
+  return { logger, jobs, status, credentials, providerSettings };
 }
 
 export type Services = ReturnType<typeof createServices>;
