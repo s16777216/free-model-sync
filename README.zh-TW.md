@@ -1,5 +1,7 @@
 # free-model-sync
 
+[![CI](https://github.com/s16777216/free-model-sync/actions/workflows/ci.yml/badge.svg)](https://github.com/s16777216/free-model-sync/actions/workflows/ci.yml)
+
 [English](README.md) | **繁體中文**
 
 找出各家供應商目前的免費 LLM 模型，做過健康檢查後同步進 LiteLLM Proxy。不再免費或壞掉的模型會自動移除。
@@ -8,8 +10,19 @@
 - **兩個獨立的工作**：「取得模型清單（discover）」和「更新 LiteLLM（apply）」可以分開執行，也可以一起跑（run）。
 - **只動自己建立的模型**：手動加在 LiteLLM 的模型不會被碰到。
 - **6 家供應商**：OpenRouter、Groq（預設啟用），NVIDIA NIM、Google AI Studio、Mistral、Cloudflare Workers AI（預設停用）。
-- **LiteLLM plugin**（選用）：在 LiteLLM Admin UI 的側邊欄看同步狀態、觸發 sync。
+- **LiteLLM plugin**（選用）：在 LiteLLM Admin UI 的側邊欄看同步狀態、觸發 sync、啟用或停用供應商、選擇具名憑證。
 - **POC 階段沒有排程**，一律手動觸發。
+
+![LiteLLM Admin UI 裡的 plugin 頁面：各供應商的狀態、具名憑證與模型數量](docs/images/plugin-providers.png)
+
+<details>
+<summary>模型分頁（深色模式）</summary>
+
+![深色模式的模型分頁：搜尋、供應商與狀態篩選，以及每個模型的狀態、類型與最近的錯誤](docs/images/plugin-models-dark.png)
+
+</details>
+
+<sub>截圖使用範例資料，介面語言為英文（瀏覽器語言是中文時會自動切換成正體中文）。</sub>
 
 以 [pocketbase-hono](https://github.com/s16777216/pocketbase-hono) 範本為基礎：PocketBase 負責 Admin UI 和狀態儲存，Hono 負責同步邏輯。
 

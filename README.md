@@ -1,5 +1,7 @@
 # free-model-sync
 
+[![CI](https://github.com/s16777216/free-model-sync/actions/workflows/ci.yml/badge.svg)](https://github.com/s16777216/free-model-sync/actions/workflows/ci.yml)
+
 **English** | [繁體中文](README.zh-TW.md)
 
 Discovers the LLM models each provider currently offers for free, health-checks them, and syncs them into LiteLLM Proxy. Models that stop being free or stop working are removed automatically.
@@ -8,8 +10,19 @@ Discovers the LLM models each provider currently offers for free, health-checks 
 - **Two independent jobs**: "discover the model lists" (discover) and "update LiteLLM" (apply) can run separately or together (run).
 - **Only touches its own models**: models you add to LiteLLM by hand are never modified.
 - **6 providers**: OpenRouter and Groq (enabled by default); NVIDIA NIM, Google AI Studio, Mistral and Cloudflare Workers AI (disabled by default).
-- **LiteLLM plugin** (optional): view sync status and trigger syncs from the LiteLLM Admin UI sidebar.
+- **LiteLLM plugin** (optional): view sync status, trigger syncs, enable or disable providers and pick their named credentials from the LiteLLM Admin UI sidebar.
 - **No scheduler in the POC**: every job is triggered manually.
+
+![The plugin page inside the LiteLLM Admin UI: providers with their status, credentials and model counts](docs/images/plugin-providers.png)
+
+<details>
+<summary>Models tab (dark mode)</summary>
+
+![The models tab in dark mode: search, provider and status filters, and each model's status, modality and last error](docs/images/plugin-models-dark.png)
+
+</details>
+
+<sub>Screenshots use sample data.</sub>
 
 Built on the [pocketbase-hono](https://github.com/s16777216/pocketbase-hono) template: PocketBase provides the Admin UI and state storage, Hono runs the sync logic.
 
