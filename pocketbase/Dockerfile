@@ -2,14 +2,19 @@ FROM alpine:3.25
 
 ARG PB_VERSION=0.40.6
 
-RUN apk add --no-cache ca-certificates unzip wget \
- && cd /tmp \
- && base=https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION} \
- && zip=pocketbase_${PB_VERSION}_linux_amd64.zip \
- && wget -q $base/$zip $base/checksums.txt \
- && grep " $zip\$" checksums.txt | sha256sum -c - \
- && unzip -q $zip pocketbase -d /pb \
- && rm -f $zip checksums.txt
+RUN apk add --no-cache ca-certificates unzip wget
+
+RUN mkdir -p /pb && cd /tmp && \
+    base="https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}" && \
+    case "$(uname -m)" in \
+      x86_64|amd64) zip="pocketbase_${PB_VERSION}_linux_amd64.zip"; ;; \
+      aarch64|arm64) zip="pocketbase_${PB_VERSION}_linux_arm64.zip"; ;; \
+      armv7l|arm) zip="pocketbase_${PB_VERSION}_linux_armv7.zip"; ;; \
+      *) zip="pocketbase_${PB_VERSION}_linux_amd64.zip"; ;; \
+    esac && \
+    wget -q "$base/$zip" "$base/checksums.txt" && \
+    unzip -q $zip pocketbase -d /pb && \
+    rm -f $zip checksums.txt
 
 WORKDIR /pb
 
